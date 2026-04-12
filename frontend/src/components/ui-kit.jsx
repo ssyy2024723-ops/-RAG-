@@ -43,7 +43,7 @@ export function FilePreviewList({ files = [], emptyText }) {
 }
 
 export function MessageCard({ message, onOpenSource }) {
-  const roleLabel = message.role === "user" ? "User" : "Assistant";
+  const roleLabel = message.role === "user" ? "用户" : "助手";
 
   return (
     <article
@@ -54,13 +54,13 @@ export function MessageCard({ message, onOpenSource }) {
       <div className="message-head">
         <div className="message-role">
           <strong>{roleLabel}</strong>
-          {message.pending ? <StatusPill tone="info">Thinking</StatusPill> : null}
-          {message.error ? <StatusPill tone="error">Error</StatusPill> : null}
+          {message.pending ? <StatusPill tone="info">思考中</StatusPill> : null}
+          {message.error ? <StatusPill tone="error">错误</StatusPill> : null}
         </div>
         <span>{formatDateTime(message.createdAt)}</span>
       </div>
 
-      <div className="message-body">{message.content || "No content."}</div>
+      <div className="message-body">{message.content || "暂无内容。"}</div>
 
       {!!message.sources?.length && (
         <div className="source-list">
@@ -71,8 +71,8 @@ export function MessageCard({ message, onOpenSource }) {
               className="source-chip"
               onClick={() => onOpenSource?.(source)}
             >
-              <span>{source.document || "Source"}</span>
-              <small>score {Number(source.score || 0).toFixed(3)}</small>
+              <span>{source.document || "来源"}</span>
+              <small>相关度 {Number(source.score || 0).toFixed(3)}</small>
             </button>
           ))}
         </div>
@@ -112,11 +112,11 @@ export function ModalShell({ open, title, onClose, children, wide = false }) {
       >
         <div className="panel-row">
           <div>
-            <p className="eyebrow">Modal</p>
+            <p className="eyebrow">弹窗</p>
             <h3>{title}</h3>
           </div>
           <button className="button button-secondary" type="button" onClick={onClose}>
-            Close
+            关闭
           </button>
         </div>
         {children}

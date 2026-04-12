@@ -1,5 +1,7 @@
 "use client";
 
+import { formatGraphType } from "../lib/dashboard";
+
 const VIEWBOX_WIDTH = 760;
 const VIEWBOX_HEIGHT = 430;
 
@@ -78,7 +80,7 @@ export default function GraphCanvas({
   graph,
   activeNodeId,
   onNodeSelect,
-  emptyMessage = "Load a graph to inspect entities and relations."
+  emptyMessage = "加载图谱后即可查看实体及其关系。"
 }) {
   if (!graph?.nodes?.length) {
     return <div className="graph-canvas-empty">{emptyMessage}</div>;
@@ -124,7 +126,7 @@ export default function GraphCanvas({
               <g className="graph-edge-label">
                 <rect x={midX - 44} y={midY - 12} width="88" height="24" rx="12" />
                 <text x={midX} y={midY + 4} textAnchor="middle">
-                  {truncate(edge.display_label || edge.label || "related", 12)}
+                  {truncate(edge.display_label || edge.label || "关联", 12)}
                 </text>
               </g>
             </g>
@@ -158,7 +160,7 @@ export default function GraphCanvas({
                 {truncate(node.label, isFocus ? 16 : 12)}
               </text>
               <text className="graph-node-meta" x={position.x} y={position.y + 17} textAnchor="middle">
-                {truncate(node.type || "entity", 10)}
+                {truncate(formatGraphType(node.type || "entity"), 10)}
               </text>
             </g>
           );

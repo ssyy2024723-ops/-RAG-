@@ -1,5 +1,6 @@
 "use client";
 
+import { formatGraphType, formatIndexingMode } from "../lib/dashboard";
 import GraphCanvas from "./graph-canvas";
 import { FeedbackBanner, MessageCard, StatusPill } from "./ui-kit";
 
@@ -37,18 +38,18 @@ export default function WorkspaceSection({
       <article className="panel-card chat-card">
         <div className="panel-row">
           <div>
-            <p className="eyebrow">Knowledge Workspace</p>
-            <h3>Chat across selected documents</h3>
+            <p className="eyebrow">知识工作台</p>
+            <h3>围绕已选文档进行问答</h3>
           </div>
           <div className="action-row">
             <button className="button button-secondary" type="button" onClick={onOpenDocPicker}>
-              Select docs
+              选择文档
             </button>
             <button className="button button-secondary" type="button" onClick={onRefreshDocuments}>
-              Refresh docs
+              刷新文档
             </button>
             <button className="button button-secondary" type="button" onClick={onClearSession}>
-              Clear chat
+              清空对话
             </button>
           </div>
         </div>
@@ -58,13 +59,15 @@ export default function WorkspaceSection({
             selectedDocuments.map((document) => (
               <div key={document.id} className="doc-chip">
                 <span>{document.name}</span>
-                <small>{document.current_indexing_type || document.file_type}</small>
+                <small>
+                  {formatIndexingMode(document.current_indexing_type) !== "-"
+                    ? formatIndexingMode(document.current_indexing_type)
+                    : document.file_type.toUpperCase()}
+                </small>
               </div>
             ))
           ) : (
-            <div className="empty-inline">
-              No ready documents are attached to this session yet.
-            </div>
+            <div className="empty-inline">当前会话还没有关联可用文档。</div>
           )}
         </div>
 
@@ -77,8 +80,7 @@ export default function WorkspaceSection({
             ))
           ) : (
             <div className="empty-block">
-              Ask a question after selecting one or more ready documents. The answer panel keeps the
-              conversation history for the current session.
+              先选择一个或多个可用文档，再发起提问。这里会保留当前会话的完整问答记录。
             </div>
           )}
         </div>
@@ -93,18 +95,18 @@ export default function WorkspaceSection({
                 void onSubmitChat();
               }
             }}
-            placeholder="Ask a question about the selected documents. Press Ctrl/Cmd + Enter to send."
+            placeholder="请输入关于所选文档的问题，按 Ctrl/Cmd + Enter 发送。"
           />
 
           <div className="composer-actions">
-            <div className="hint-text">{activeSession.messages.length} messages in this session</div>
+            <div className="hint-text">当前会话共 {activeSession.messages.length} 条消息</div>
             <button
               className="button button-primary"
               type="button"
               onClick={onSubmitChat}
               disabled={chatBusy}
             >
-              {chatBusy ? "Submitting..." : "Send question"}
+              {chatBusy ? "提交中..." : "发送问题"}
             </button>
           </div>
         </div>
@@ -113,18 +115,18 @@ export default function WorkspaceSection({
       <article className={`panel-card graph-card ${graphOpen ? "is-open" : "is-collapsed"}`}>
         <div className="panel-row">
           <div>
-            <p className="eyebrow">Knowledge Graph</p>
-            <h3>Entity graph for the current context</h3>
+            <p className="eyebrow">知识图谱</p>
+            <h3>查看当前上下文的实体关系图</h3>
           </div>
           <div className="action-row">
             <button className="button button-secondary" type="button" onClick={onToggleGraph}>
-              {graphOpen ? "Collapse" : "Expand"}
+              {graphOpen ? "收起" : "展开"}
             </button>
             <button className="button button-secondary" type="button" onClick={onLoadGraph} disabled={graphBusy}>
-              {graphBusy ? "Loading..." : "Load graph"}
+              {graphBusy ? "加载中..." : "加载图谱"}
             </button>
             <button className="button button-secondary" type="button" onClick={onExportGraph}>
-              Export JSON
+              导出 JSON
             </button>
           </div>
         </div>
@@ -136,10 +138,10 @@ export default function WorkspaceSection({
                 type="text"
                 value={graphSearch}
                 onChange={(event) => setGraphSearch(event.target.value)}
-                placeholder="Search an entity or relation in the current graph scope"
+                placeholder="搜索当前图谱范围内的实体或关系"
               />
               <button className="button button-primary" type="button" onClick={onSearchGraph} disabled={graphBusy}>
-                Search
+                搜索
               </button>
             </div>
 
@@ -151,34 +153,34 @@ export default function WorkspaceSection({
                   graph={graphData}
                   activeNodeId={graphSelectedNodeId}
                   onNodeSelect={onSelectGraphNode}
-                  emptyMessage="Load a graph for the selected document set to explore nodes and relations."
+                  emptyMessage="请先为当前选中文档加载图谱，再查看节点和关系。"
                 />
               </div>
 
               <aside className="graph-detail-panel">
                 <div className="detail-block">
-                  <h4>Selected node</h4>
+                  <h4>当前节点</h4>
                   {selectedGraphNode ? (
                     <>
                       <strong>{selectedGraphNode.label}</strong>
                       <div className="meta-cluster">
-                        <StatusPill tone="info">{selectedGraphNode.type}</StatusPill>
+                        <StatusPill tone="info">{formatGraphType(selectedGraphNode.type)}</StatusPill>
                         <StatusPill tone="neutral">
-                          mentions {selectedGraphNode.mention_count || 0}
+                          提及 {selectedGraphNode.mention_count || 0}
                         </StatusPill>
                         <StatusPill tone="neutral">
-                          chunks {selectedGraphNode.chunk_count || 0}
+                          片段 {selectedGraphNode.chunk_count || 0}
                         </StatusPill>
                       </div>
-                      <p>{selectedGraphNode.description || "No description is available for this node."}</p>
+                      <p>{selectedGraphNode.description || "当前节点暂无描述信息。"}</p>
                     </>
                   ) : (
-                    <div className="empty-inline">Select a node to inspect its details.</div>
+                    <div className="empty-inline">请选择一个节点查看详细信息。</div>
                   )}
                 </div>
 
                 <div className="detail-block">
-                  <h4>Aliases</h4>
+                  <h4>别名</h4>
                   <div className="tag-list">
                     {selectedGraphNode?.aliases?.length ? (
                       selectedGraphNode.aliases.map((alias) => (
@@ -187,31 +189,31 @@ export default function WorkspaceSection({
                         </span>
                       ))
                     ) : (
-                      <div className="empty-inline">No aliases available.</div>
+                      <div className="empty-inline">暂无别名。</div>
                     )}
                   </div>
                 </div>
 
                 <div className="detail-block">
-                  <h4>Connected edges</h4>
+                  <h4>关联边</h4>
                   <div className="mini-list">
                     {selectedGraphEdges.length ? (
                       selectedGraphEdges.slice(0, 8).map((edge, index) => (
                         <div key={`${edge.source}-${edge.target}-${index}`} className="mini-list-item">
                           <strong>{edge.display_label || edge.label}</strong>
                           <span>
-                            {edge.source} to {edge.target}
+                            {edge.source} {" -> "} {edge.target}
                           </span>
                         </div>
                       ))
                     ) : (
-                      <div className="empty-inline">No edge details for this node yet.</div>
+                      <div className="empty-inline">当前节点还没有可展示的关联边。</div>
                     )}
                   </div>
                 </div>
 
                 <div className="detail-block">
-                  <h4>Search results</h4>
+                  <h4>搜索结果</h4>
                   <div className="mini-list">
                     {graphSearchResults.length ? (
                       graphSearchResults.map((item) => (
@@ -223,12 +225,12 @@ export default function WorkspaceSection({
                         >
                           <strong>{item.name}</strong>
                           <span>
-                            {item.type} with score {Number(item.score || 0).toFixed(3)}
+                            {formatGraphType(item.type)}，相关度 {Number(item.score || 0).toFixed(3)}
                           </span>
                         </button>
                       ))
                     ) : (
-                      <div className="empty-inline">Search results will appear here.</div>
+                      <div className="empty-inline">搜索结果会显示在这里。</div>
                     )}
                   </div>
                 </div>
@@ -237,8 +239,7 @@ export default function WorkspaceSection({
           </>
         ) : (
           <div className="empty-block">
-            Keep the graph collapsed until you need entity context, then expand it to inspect the
-            latest graph for this session or focused document.
+            暂时不需要图谱时可以保持收起，需要实体上下文时再展开查看当前会话或聚焦文档的最新图谱。
           </div>
         )}
       </article>

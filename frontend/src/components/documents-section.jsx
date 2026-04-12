@@ -1,16 +1,16 @@
 "use client";
 
 import {
+  formatIndexingMode,
   formatShortDate,
   getDocumentProgress,
   getDocumentProgressMessage,
   getDocumentStatus,
   getDocumentStatusText,
-  getStatusTone
+  getStatusTone,
+  STATUS_FILTER_OPTIONS
 } from "../lib/dashboard";
 import { FeedbackBanner, FilePreviewList, StatusPill } from "./ui-kit";
-
-const STATUS_OPTIONS = ["all", "ready", "uploaded", "queued", "processing", "failed", "cancelled"];
 
 export default function DocumentsSection({
   ragFiles,
@@ -39,16 +39,16 @@ export default function DocumentsSection({
         <article className="panel-card">
           <div className="panel-row">
             <div>
-              <p className="eyebrow">RAG Pipeline</p>
-              <h3>Upload files for retrieval</h3>
+              <p className="eyebrow">RAG 流程</p>
+              <h3>上传用于检索的文档</h3>
             </div>
             <button className="button button-primary" type="button" onClick={() => onUpload("rag")}>
-              Start RAG upload
+              开始上传
             </button>
           </div>
 
           <label className="field-block">
-            <span>Choose files</span>
+            <span>选择文件</span>
             <input
               type="file"
               multiple
@@ -56,22 +56,22 @@ export default function DocumentsSection({
             />
           </label>
 
-          <FilePreviewList files={ragFiles} emptyText="No files selected for the RAG pipeline." />
+          <FilePreviewList files={ragFiles} emptyText="RAG 流程还没有选择文件。" />
         </article>
 
         <article className="panel-card">
           <div className="panel-row">
             <div>
-              <p className="eyebrow">LightRAG Pipeline</p>
-              <h3>Upload files for graph-centric indexing</h3>
+              <p className="eyebrow">LightRAG 流程</p>
+              <h3>上传用于图谱索引的文档</h3>
             </div>
             <button className="button button-primary" type="button" onClick={() => onUpload("lightrag")}>
-              Start LightRAG upload
+              开始上传
             </button>
           </div>
 
           <label className="field-block">
-            <span>Choose files</span>
+            <span>选择文件</span>
             <input
               type="file"
               multiple
@@ -81,7 +81,7 @@ export default function DocumentsSection({
 
           <FilePreviewList
             files={lightragFiles}
-            emptyText="No files selected for the LightRAG pipeline."
+            emptyText="LightRAG 流程还没有选择文件。"
           />
         </article>
       </div>
@@ -89,8 +89,8 @@ export default function DocumentsSection({
       <article className="panel-card">
         <div className="panel-row">
           <div>
-            <p className="eyebrow">Document Library</p>
-            <h3>Monitor every file and processing job</h3>
+            <p className="eyebrow">文档库</p>
+            <h3>统一查看全部文件和处理任务</h3>
           </div>
 
           <div className="action-row">
@@ -99,7 +99,7 @@ export default function DocumentsSection({
               type="text"
               value={librarySearch}
               onChange={(event) => setLibrarySearch(event.target.value)}
-              placeholder="Search by name, type, parser, or indexing mode"
+              placeholder="按名称、类型、解析器或索引模式搜索"
             />
 
             <select
@@ -107,9 +107,9 @@ export default function DocumentsSection({
               value={libraryStatusFilter}
               onChange={(event) => setLibraryStatusFilter(event.target.value)}
             >
-              {STATUS_OPTIONS.map((option) => (
-                <option key={option} value={option}>
-                  {option}
+              {STATUS_FILTER_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
                 </option>
               ))}
             </select>
@@ -120,7 +120,7 @@ export default function DocumentsSection({
               onClick={onRefreshDocuments}
               disabled={documentsBusy}
             >
-              {documentsBusy ? "Refreshing..." : "Refresh"}
+              {documentsBusy ? "刷新中..." : "刷新"}
             </button>
           </div>
         </div>
@@ -134,12 +134,12 @@ export default function DocumentsSection({
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Document</th>
-                  <th>Status</th>
-                  <th>Mode</th>
-                  <th>Progress</th>
-                  <th>Updated</th>
-                  <th>Actions</th>
+                  <th>文档</th>
+                  <th>状态</th>
+                  <th>模式</th>
+                  <th>进度</th>
+                  <th>更新时间</th>
+                  <th>操作</th>
                 </tr>
               </thead>
 
@@ -150,7 +150,7 @@ export default function DocumentsSection({
                       <div className="table-main">
                         <strong>{document.name}</strong>
                         <span>
-                          {document.file_type.toUpperCase()} and parser {document.parser}
+                          {document.file_type.toUpperCase()}，解析器 {document.parser}
                         </span>
                       </div>
                     </td>
@@ -161,7 +161,7 @@ export default function DocumentsSection({
                       </StatusPill>
                     </td>
 
-                    <td>{document.current_indexing_type || "-"}</td>
+                    <td>{formatIndexingMode(document.current_indexing_type)}</td>
 
                     <td>
                       <div className="progress-stack">
@@ -191,12 +191,12 @@ export default function DocumentsSection({
                           LightRAG
                         </button>
                         {document.latest_job?.status === "failed" && document.latest_job?.id ? (
-                          <button
-                            className="chip-button"
-                            type="button"
-                            onClick={() => onRetryDocument(document.id, document.latest_job.id)}
-                          >
-                            Retry
+                        <button
+                          className="chip-button"
+                          type="button"
+                          onClick={() => onRetryDocument(document.id, document.latest_job.id)}
+                        >
+                            重试
                           </button>
                         ) : null}
                         {(document.latest_job?.status === "queued" ||
@@ -207,7 +207,7 @@ export default function DocumentsSection({
                             type="button"
                             onClick={() => onCancelJob(document.latest_job.id)}
                           >
-                            Cancel
+                            取消
                           </button>
                         ) : null}
                         <button
@@ -215,7 +215,7 @@ export default function DocumentsSection({
                           type="button"
                           onClick={() => onDeleteDocument(document.id)}
                         >
-                          Delete
+                          删除
                         </button>
                       </div>
                     </td>
@@ -227,8 +227,8 @@ export default function DocumentsSection({
         ) : (
           <div className="empty-block">
             {documentsLoaded
-              ? "No documents match the current filters."
-              : "Load the document library to inspect current files."}
+              ? "没有文档符合当前筛选条件。"
+              : "请先加载文档库以查看当前文件。"}
           </div>
         )}
       </article>

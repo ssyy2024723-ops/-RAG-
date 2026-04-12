@@ -27,21 +27,21 @@ export default function SettingsSection({
       <article className="panel-card">
         <div className="panel-row">
           <div>
-            <p className="eyebrow">Remote Control</p>
-            <h3>Check and sync backend runtime settings</h3>
+            <p className="eyebrow">远程控制</p>
+            <h3>检查并同步后端运行配置</h3>
           </div>
           <div className="action-row">
             <button className="button button-secondary" type="button" onClick={onPingApi}>
-              Ping API
+              检查 API
             </button>
             <button className="button button-secondary" type="button" onClick={onLoadRemoteSettings}>
-              Load remote
+              加载远端
             </button>
             <button className="button button-secondary" type="button" onClick={onSaveLocalSettings}>
-              Save local
+              保存本地
             </button>
             <button className="button button-primary" type="button" onClick={onSyncRemoteSettings}>
-              Sync remote
+              同步远端
             </button>
           </div>
         </div>
@@ -49,19 +49,19 @@ export default function SettingsSection({
         <FeedbackBanner notice={settingsNotice} />
 
         <div className="meta-grid">
-          <MetricCard label="Backend API" value={settings.apiBase} />
-          <MetricCard label="Current access" value={summarizeRole(auth)} />
-          <MetricCard label="API status" value={apiStatusText} />
+          <MetricCard label="后端 API" value={settings.apiBase} />
+          <MetricCard label="当前权限" value={summarizeRole(auth)} />
+          <MetricCard label="接口状态" value={apiStatusText} />
         </div>
       </article>
 
       <div className="split-grid settings-grid">
         <article className="panel-card">
-          <p className="eyebrow">Connections</p>
-          <h3>Model endpoints and parser selection</h3>
+          <p className="eyebrow">连接配置</p>
+          <h3>模型地址与解析器选择</h3>
 
           <div className="settings-fields">
-            <FieldBlock label="Backend API">
+            <FieldBlock label="后端 API">
               <input
                 type="url"
                 value={settings.apiBase}
@@ -69,7 +69,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Parser">
+            <FieldBlock label="解析器">
               <select value={settings.parser} onChange={(event) => updateSetting("parser", event.target.value)}>
                 {PARSER_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -79,7 +79,7 @@ export default function SettingsSection({
               </select>
             </FieldBlock>
 
-            <FieldBlock label="LLM model">
+            <FieldBlock label="LLM 模型">
               <input
                 type="text"
                 value={settings.llmModel}
@@ -87,7 +87,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="LLM API base">
+            <FieldBlock label="LLM API 地址">
               <input
                 type="url"
                 value={settings.llmApiBase}
@@ -95,7 +95,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="LLM API key">
+            <FieldBlock label="LLM API Key">
               <input
                 type="password"
                 value={settings.llmApiKey}
@@ -103,7 +103,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Embedding model">
+            <FieldBlock label="Embedding 模型">
               <input
                 type="text"
                 value={settings.embeddingModel}
@@ -111,7 +111,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Embedding API base">
+            <FieldBlock label="Embedding API 地址">
               <input
                 type="url"
                 value={settings.embeddingApiBase}
@@ -119,7 +119,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Embedding API key">
+            <FieldBlock label="Embedding API Key">
               <input
                 type="password"
                 value={settings.embeddingApiKey}
@@ -127,7 +127,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Rerank model">
+            <FieldBlock label="Rerank 模型">
               <input
                 type="text"
                 value={settings.rerankModel}
@@ -135,7 +135,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Rerank API base">
+            <FieldBlock label="Rerank API 地址">
               <input
                 type="url"
                 value={settings.rerankApiBase}
@@ -143,7 +143,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Rerank API key">
+            <FieldBlock label="Rerank API Key">
               <input
                 type="password"
                 value={settings.rerankApiKey}
@@ -154,11 +154,11 @@ export default function SettingsSection({
         </article>
 
         <article className="panel-card">
-          <p className="eyebrow">Retrieval</p>
-          <h3>Chunking, reranking, and graph depth</h3>
+          <p className="eyebrow">检索参数</p>
+          <h3>切分、重排与图谱深度</h3>
 
           <div className="settings-fields">
-            <FieldBlock label="Retrieval document count">
+            <FieldBlock label="检索文档数">
               <input
                 type="number"
                 min="1"
@@ -168,7 +168,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Top K chunks">
+            <FieldBlock label="Top K 片段">
               <input
                 type="number"
                 min="1"
@@ -178,7 +178,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Rerank top N">
+            <FieldBlock label="Rerank Top N">
               <input
                 type="number"
                 min="1"
@@ -188,7 +188,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Retrieval mode">
+            <FieldBlock label="检索模式">
               <select
                 value={settings.retrievalMode}
                 onChange={(event) => updateSetting("retrievalMode", event.target.value)}
@@ -201,7 +201,7 @@ export default function SettingsSection({
               </select>
             </FieldBlock>
 
-            <FieldBlock label="LightRAG query mode">
+            <FieldBlock label="LightRAG 查询模式">
               <select
                 value={settings.lightragQueryMode}
                 onChange={(event) => updateSetting("lightragQueryMode", event.target.value)}
@@ -215,18 +215,18 @@ export default function SettingsSection({
             </FieldBlock>
 
             <CheckBlock
-              label="Enable rerank"
+              label="启用 Rerank"
               checked={settings.useRerank}
               onChange={(event) => updateSetting("useRerank", event.target.checked)}
             />
 
             <CheckBlock
-              label="Include sources"
+              label="返回来源"
               checked={settings.includeSources}
               onChange={(event) => updateSetting("includeSources", event.target.checked)}
             />
 
-            <FieldBlock label="Chunk size">
+            <FieldBlock label="Chunk 大小">
               <input
                 type="number"
                 min="100"
@@ -236,7 +236,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Chunk overlap">
+            <FieldBlock label="Chunk 重叠">
               <input
                 type="number"
                 min="0"
@@ -246,7 +246,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Embedding dimension">
+            <FieldBlock label="Embedding 维度">
               <input
                 type="text"
                 value={settings.embeddingDimension}
@@ -254,7 +254,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Processing timeout seconds">
+            <FieldBlock label="处理超时（秒）">
               <input
                 type="number"
                 min="60"
@@ -264,7 +264,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Graph node limit">
+            <FieldBlock label="图谱节点上限">
               <input
                 type="number"
                 min="4"
@@ -274,7 +274,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Graph focus depth">
+            <FieldBlock label="图谱聚焦深度">
               <input
                 type="number"
                 min="1"
@@ -284,7 +284,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="LightRAG LLM max async">
+            <FieldBlock label="LightRAG LLM 最大并发">
               <input
                 type="number"
                 min="1"
@@ -294,7 +294,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="LightRAG embedding batch">
+            <FieldBlock label="LightRAG Embedding 批量数">
               <input
                 type="number"
                 min="1"
@@ -304,7 +304,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Embedding batch size">
+            <FieldBlock label="Embedding 批大小">
               <input
                 type="number"
                 min="1"
@@ -319,17 +319,17 @@ export default function SettingsSection({
 
       <div className="split-grid settings-grid">
         <article className="panel-card">
-          <p className="eyebrow">Debug Override</p>
-          <h3>Temporary chat debug endpoint</h3>
+          <p className="eyebrow">调试覆盖</p>
+          <h3>临时聊天调试接口</h3>
 
           <div className="settings-fields">
             <CheckBlock
-              label="Enable debug override"
+              label="启用调试覆盖"
               checked={debugSettings.enabled}
               onChange={(event) => updateDebugSetting("enabled", event.target.checked)}
             />
 
-            <FieldBlock label="Debug LLM API URL">
+            <FieldBlock label="调试 LLM API URL">
               <input
                 type="url"
                 value={debugSettings.llmApiUrl}
@@ -337,7 +337,7 @@ export default function SettingsSection({
               />
             </FieldBlock>
 
-            <FieldBlock label="Debug LLM API key">
+            <FieldBlock label="调试 LLM API Key">
               <input
                 type="password"
                 value={debugSettings.llmApiKey}
@@ -348,8 +348,8 @@ export default function SettingsSection({
         </article>
 
         <article className="panel-card">
-          <p className="eyebrow">Remote Snapshot</p>
-          <h3>Backend settings preview</h3>
+          <p className="eyebrow">远端快照</p>
+          <h3>后端设置预览</h3>
           <pre className="code-preview">{remoteSettingsPreview}</pre>
         </article>
       </div>

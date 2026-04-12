@@ -51,26 +51,23 @@ export const EMPTY_AUTH = {
 };
 
 export const NAV_ITEMS = [
-  { id: "workspace", href: "/", label: "Workspace", kicker: "Chat and graph" },
-  { id: "documents", href: "/documents", label: "Documents", kicker: "Upload and process" },
-  { id: "settings", href: "/settings", label: "Settings", kicker: "Runtime control" }
+  { id: "workspace", href: "/", label: "工作台", kicker: "问答与图谱联动" },
+  { id: "documents", href: "/documents", label: "文档库", kicker: "上传与处理" },
+  { id: "settings", href: "/settings", label: "运行设置", kicker: "模型与参数控制" }
 ];
 
 export const SECTION_COPY = {
   workspace: {
-    title: "Knowledge Workspace",
-    summary:
-      "Select ready documents, ask questions, and pivot from answers into a focused knowledge graph."
+    title: "知识工作台",
+    summary: "选择可用文档后发起问答，并从回答结果快速切换到当前上下文对应的知识图谱。"
   },
   documents: {
-    title: "Document Library",
-    summary:
-      "Upload files, start RAG or LightRAG processing, and monitor every document from one table."
+    title: "文档库",
+    summary: "统一上传文件、启动 RAG 或 LightRAG 处理任务，并在一个表格里查看全部文档状态。"
   },
   settings: {
-    title: "Runtime Settings",
-    summary:
-      "Tune model, retrieval, and graph parameters locally, then sync the approved values to the backend."
+    title: "运行设置",
+    summary: "在本地调整模型、检索和图谱参数，确认无误后再同步到后端环境。"
   }
 };
 
@@ -78,32 +75,64 @@ export const PARSER_OPTIONS = [
   { value: "docling", label: "Docling" },
   { value: "azure-di", label: "Azure Document Intelligence" },
   { value: "adobe-pdf", label: "Adobe PDF Extract" },
-  { value: "basic", label: "Basic Loader" }
+  { value: "basic", label: "基础加载器" }
 ];
 
 export const RETRIEVAL_OPTIONS = [
-  { value: "hybrid", label: "Hybrid" },
-  { value: "vector", label: "Vector" },
-  { value: "keyword", label: "Keyword" },
+  { value: "hybrid", label: "混合检索" },
+  { value: "vector", label: "向量检索" },
+  { value: "keyword", label: "关键词检索" },
   { value: "lightrag", label: "LightRAG" }
 ];
 
 export const LIGHTRAG_QUERY_OPTIONS = [
-  { value: "local", label: "Local" },
-  { value: "global", label: "Global" },
-  { value: "hybrid", label: "Hybrid" },
-  { value: "naive", label: "Naive" },
-  { value: "mix", label: "Mix" },
-  { value: "bypass", label: "Bypass" }
+  { value: "local", label: "局部" },
+  { value: "global", label: "全局" },
+  { value: "hybrid", label: "混合" },
+  { value: "naive", label: "朴素" },
+  { value: "mix", label: "混合增强" },
+  { value: "bypass", label: "直通" }
 ];
 
 export const STATUS_LABELS = {
-  ready: "Ready",
-  uploaded: "Uploaded",
-  queued: "Queued",
-  processing: "Processing",
-  failed: "Failed",
-  cancelled: "Cancelled"
+  ready: "已就绪",
+  uploaded: "已上传",
+  queued: "排队中",
+  processing: "处理中",
+  failed: "失败",
+  cancelled: "已取消"
+};
+
+export const STATUS_FILTER_OPTIONS = [
+  { value: "all", label: "全部状态" },
+  { value: "ready", label: STATUS_LABELS.ready },
+  { value: "uploaded", label: STATUS_LABELS.uploaded },
+  { value: "queued", label: STATUS_LABELS.queued },
+  { value: "processing", label: STATUS_LABELS.processing },
+  { value: "failed", label: STATUS_LABELS.failed },
+  { value: "cancelled", label: STATUS_LABELS.cancelled }
+];
+
+const GRAPH_TYPE_LABELS = {
+  person: "人物",
+  people: "人物",
+  organization: "组织",
+  location: "地点",
+  event: "事件",
+  time: "时间",
+  concept: "概念",
+  entity: "实体",
+  query: "查询"
+};
+
+const INDEXING_MODE_LABELS = {
+  rag: "RAG",
+  lightrag: "LightRAG"
+};
+
+const ROLE_LABELS = {
+  admin: "管理员",
+  member: "成员"
 };
 
 export const STATUS_TONES = {
@@ -130,7 +159,7 @@ export function createId(prefix = "id") {
 export function createSession(index = 1) {
   return {
     id: createId("session"),
-    title: `Session ${index}`,
+    title: `会话 ${index}`,
     createdAt: new Date().toISOString(),
     selectedDocumentIds: [],
     messages: []
@@ -298,7 +327,7 @@ function normalizeSession(value, index = 1) {
   const selectedDocumentIds = value.selectedDocumentIds || value.selected_document_ids;
   return {
     id: normalizeText(value.id) || createId("session"),
-    title: normalizeText(value.title) || `Session ${index}`,
+    title: normalizeText(value.title) || `会话 ${index}`,
     createdAt: normalizeText(value.createdAt || value.created_at) || new Date().toISOString(),
     selectedDocumentIds: Array.isArray(selectedDocumentIds)
       ? selectedDocumentIds.map((item) => normalizeText(item)).filter(Boolean)
@@ -397,7 +426,7 @@ export function extractApiError(data, status) {
     normalizeText(data?.detail) ||
     normalizeText(data?.error) ||
     normalizeText(data?.code);
-  return message || `Request failed (${status})`;
+  return message || `请求失败（${status}）`;
 }
 
 function normalizeStatus(value) {
@@ -411,12 +440,12 @@ function defaultProgress(status) {
 }
 
 function defaultProgressMessage(status) {
-  if (status === "queued") return "Waiting in processing queue.";
-  if (status === "processing") return "Preparing document processing.";
-  if (status === "ready") return "Processing complete.";
-  if (status === "failed") return "Processing failed.";
-  if (status === "cancelled") return "Processing cancelled.";
-  return "Uploaded and waiting to start.";
+  if (status === "queued") return "任务已进入队列，等待处理。";
+  if (status === "processing") return "正在准备文档处理。";
+  if (status === "ready") return "处理完成。";
+  if (status === "failed") return "处理失败。";
+  if (status === "cancelled") return "处理已取消。";
+  return "文件已上传，等待开始。";
 }
 
 function normalizeJob(job) {
@@ -448,7 +477,7 @@ export function normalizeDocument(document) {
     name:
       normalizeText(document.name) ||
       normalizeText(document.original_filename) ||
-      "Untitled document",
+      "未命名文档",
     original_filename: normalizeText(document.original_filename),
     file_type: normalizeText(document.file_type || document.fileType) || "file",
     collection: normalizeText(document.collection) || "public",
@@ -506,6 +535,10 @@ export function getDocumentStatusText(document) {
   return STATUS_LABELS[getDocumentStatus(document)] || STATUS_LABELS.uploaded;
 }
 
+export function getStatusLabel(status) {
+  return STATUS_LABELS[normalizeStatus(status)] || STATUS_LABELS.uploaded;
+}
+
 export function getStatusTone(status) {
   return STATUS_TONES[status] || STATUS_TONES.default;
 }
@@ -541,7 +574,7 @@ export function normalizeGraphData(data = {}) {
           .map((node) => ({
             ...node,
             id: normalizeText(node.id),
-            label: normalizeText(node.label || node.name) || "Unnamed entity",
+            label: normalizeText(node.label || node.name) || "未命名实体",
             type: normalizeText(node.type || "entity").toLowerCase() || "entity",
             document_id: normalizeText(node.document_id),
             description: normalizeText(node.description),
@@ -563,7 +596,7 @@ export function normalizeGraphData(data = {}) {
             ...edge,
             source: normalizeText(edge.source),
             target: normalizeText(edge.target),
-            label: normalizeText(edge.label) || "related",
+            label: normalizeText(edge.label) || "关联",
             display_label: normalizeText(edge.display_label),
             description: normalizeText(edge.description),
             evidence: normalizeText(edge.evidence),
@@ -675,7 +708,24 @@ export function downloadJson(filename, data) {
 }
 
 export function summarizeRole(auth) {
-  if (!isAuthenticated(auth)) return "Signed out";
-  if (auth.user?.role === "admin") return "Administrator";
-  return auth.user?.role ? auth.user.role : "Member";
+  if (!isAuthenticated(auth)) return "未登录";
+  if (auth.user?.role === "admin") return ROLE_LABELS.admin;
+  return ROLE_LABELS[auth.user?.role] || auth.user?.role || ROLE_LABELS.member;
+}
+
+export function formatGraphType(type) {
+  const normalized = normalizeText(type).toLowerCase();
+  return GRAPH_TYPE_LABELS[normalized] || normalizeText(type) || GRAPH_TYPE_LABELS.entity;
+}
+
+export function formatIndexingMode(mode) {
+  const normalized = normalizeText(mode).toLowerCase();
+  if (!normalized) return "-";
+  return INDEXING_MODE_LABELS[normalized] || normalizeText(mode);
+}
+
+export function formatRetrievalMode(mode) {
+  const normalized = normalizeText(mode).toLowerCase();
+  const matched = RETRIEVAL_OPTIONS.find((option) => option.value === normalized);
+  return matched?.label || normalizeText(mode) || "-";
 }

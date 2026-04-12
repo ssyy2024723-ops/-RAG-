@@ -19,8 +19,11 @@ import {
   extractDocumentItems,
   filterDocuments,
   formatDateTime,
+  formatIndexingMode,
+  formatRetrievalMode,
   formatShortDate,
   getDocumentStatus,
+  getStatusLabel,
   getStatusTone,
   isAdmin,
   NAV_ITEMS,
@@ -35,6 +38,7 @@ import {
   readStoredJson,
   SECTION_COPY,
   STORAGE_KEYS,
+  STATUS_FILTER_OPTIONS,
   summarizeRole,
   writeStoredJson,
   sortDocuments,
@@ -43,13 +47,11 @@ import {
 
 const BOOTSTRAP_SESSION = {
   id: "session-bootstrap",
-  title: "Session 1",
+  title: "会话 1",
   createdAt: "",
   selectedDocumentIds: [],
   messages: []
 };
-
-const STATUS_FILTERS = ["all", "ready", "uploaded", "queued", "processing", "failed", "cancelled"];
 
 export default function DashboardApp({ initialSection = "workspace", startGraphOpen = false }) {
   const [booted, setBooted] = useState(false);
@@ -61,10 +63,11 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
   const [activeSessionId, setActiveSessionId] = useState(BOOTSTRAP_SESSION.id);
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [accountPopoverOpen, setAccountPopoverOpen] = useState(false);
   const [authForm, setAuthForm] = useState({ username: "", password: "" });
   const [authBusy, setAuthBusy] = useState(false);
   const [authNotice, setAuthNotice] = useState(
-    createNotice("Sign in with an administrator account to unlock uploads and remote sync.")
+    createNotice("使用管理员账户登录后，可启用上传和远端同步功能。")
   );
 
   const [documents, setDocuments] = useState([]);
@@ -72,7 +75,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
   const [documentsBusy, setDocumentsBusy] = useState(false);
   const [documentsError, setDocumentsError] = useState("");
   const [documentNotice, setDocumentNotice] = useState(
-    createNotice("Upload files to start new processing jobs.")
+    createNotice("上传文件后即可创建新的处理任务。")
   );
   const [librarySearch, setLibrarySearch] = useState("");
   const [libraryStatusFilter, setLibraryStatusFilter] = useState("all");
@@ -80,7 +83,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
   const [lightragFiles, setLightragFiles] = useState([]);
 
   const [workspaceNotice, setWorkspaceNotice] = useState(
-    createNotice("Select ready documents, then start a chat or graph exploration.")
+    createNotice("先选择可用文档，再开始问答或图谱探索。")
   );
   const [question, setQuestion] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
@@ -88,7 +91,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
   const [graphOpen, setGraphOpen] = useState(startGraphOpen);
   const [graphBusy, setGraphBusy] = useState(false);
   const [graphNotice, setGraphNotice] = useState(
-    createNotice("Load a graph for the current document scope when you need entity context.")
+    createNotice("需要实体上下文时，可为当前文档范围加载知识图谱。")
   );
   const [graphData, setGraphData] = useState(null);
   const [graphSelectedNodeId, setGraphSelectedNodeId] = useState("");
@@ -97,11 +100,11 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
   const [graphSearchResults, setGraphSearchResults] = useState([]);
 
   const [settingsNotice, setSettingsNotice] = useState(
-    createNotice("Save local settings freely, then sync approved values to the backend.")
+    createNotice("可以先自由保存本地设置，确认后再同步到后端。")
   );
-  const [apiStatusText, setApiStatusText] = useState("Not checked yet.");
+  const [apiStatusText, setApiStatusText] = useState("尚未检查。");
   const [remoteSettingsPreview, setRemoteSettingsPreview] = useState(
-    "Load remote settings to inspect the current backend snapshot."
+    "加载远端设置后，可在这里查看当前后端快照。"
   );
 
   const [docPickerOpen, setDocPickerOpen] = useState(false);
@@ -114,6 +117,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
 
   const apiBase = normalizeText(settings.apiBase || DEFAULT_SETTINGS.apiBase).replace(/\/+$/, "");
   const pageCopy = SECTION_COPY[currentSection] || SECTION_COPY.workspace;
+  const currentSectionMeta = NAV_ITEMS.find((item) => item.id === currentSection) || NAV_ITEMS[0];
   const activeSession = sessions.find((session) => session.id === activeSessionId) || sessions[0];
   const readyDocuments = documents.filter((document) => getDocumentStatus(document) === "ready");
   const selectedDocuments = readyDocuments.filter((document) =>
@@ -134,6 +138,11 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
   const processingSignature = documents
     .map((document) => `${document.id}:${getDocumentStatus(document)}:${document.latest_job?.id || ""}`)
     .join("|");
+  const accountName = auth.user?.username || "访客";
+  const accountInitial = normalizeText(accountName).slice(0, 1) || "访";
+  const accountExpiryText = auth.expiresAt
+    ? `到期时间 ${formatDateTime(auth.expiresAt)}`
+    : "当前没有有效登录会话。";
 
   useEffect(() => {
     const storedSettings = normalizeSettings(readStoredJson(STORAGE_KEYS.settings, DEFAULT_SETTINGS));
@@ -280,7 +289,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
 
   function ensureAdmin(actionLabel) {
     if (isAdmin(auth)) return true;
-    setAuthNotice(createNotice(`${actionLabel} requires an administrator account.`, "warning"));
+    setAuthNotice(createNotice(`${actionLabel}需要管理员账户。`, "warning"));
     setAuthModalOpen(true);
     return false;
   }
@@ -296,7 +305,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
   async function loadDocuments(silent = false) {
     if (!silent) {
       setDocumentsBusy(true);
-      setDocumentNotice(createNotice("Loading document library..."));
+      setDocumentNotice(createNotice("正在加载文档库..."));
     }
 
     try {
@@ -311,13 +320,13 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
       setDocumentsLoaded(true);
       setDocumentsError("");
       if (!silent) {
-        setDocumentNotice(createNotice(`Loaded ${items.length} document entries.`, "success"));
+        setDocumentNotice(createNotice(`已加载 ${items.length} 条文档记录。`, "success"));
       }
     } catch (error) {
       setDocumentsLoaded(true);
       setDocumentsError(error.message);
       if (!silent) {
-        setDocumentNotice(createNotice(`Failed to load documents: ${error.message}`, "error"));
+        setDocumentNotice(createNotice(`加载文档失败：${error.message}`, "error"));
       }
     } finally {
       setDocumentsBusy(false);
@@ -325,7 +334,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
   }
 
   async function loadRemoteSettings(silent = false) {
-    if (!silent) setSettingsNotice(createNotice("Loading remote runtime settings..."));
+    if (!silent) setSettingsNotice(createNotice("正在加载远端运行设置..."));
 
     try {
       const response = await fetch(`${apiBase}/settings/models`, {
@@ -337,11 +346,11 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
       applyRemoteSettings(data);
       setRemoteSettingsPreview(JSON.stringify(data, null, 2));
       if (!silent) {
-        setSettingsNotice(createNotice("Remote settings loaded successfully.", "success"));
+        setSettingsNotice(createNotice("远端设置加载成功。", "success"));
       }
     } catch (error) {
       if (!silent) {
-        setSettingsNotice(createNotice(`Failed to load remote settings: ${error.message}`, "error"));
+        setSettingsNotice(createNotice(`加载远端设置失败：${error.message}`, "error"));
       }
     }
   }
@@ -366,7 +375,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
       setAuth((current) => normalizeAuthState({ ...current, user: data?.user || current.user }));
     } catch (error) {
       if (!silent) {
-        setAuthNotice(createNotice(`Failed to refresh account profile: ${error.message}`, "error"));
+        setAuthNotice(createNotice(`刷新账户信息失败：${error.message}`, "error"));
       }
     }
   }
@@ -378,7 +387,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
     const password = String(authForm.password || "");
 
     if (!username || !password) {
-      setAuthNotice(createNotice("Username and password are required.", "error"));
+      setAuthNotice(createNotice("用户名和密码不能为空。", "error"));
       return;
     }
 
@@ -396,11 +405,12 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
       setAuth(normalizeAuthState(data));
       setAuthForm({ username: "", password: "" });
       setAuthModalOpen(false);
-      setAuthNotice(createNotice(`Signed in as ${data?.user?.username || username}.`, "success"));
+      setAccountPopoverOpen(false);
+      setAuthNotice(createNotice(`已登录为 ${data?.user?.username || username}。`, "success"));
       await loadRemoteSettings(true);
       await loadDocuments(true);
     } catch (error) {
-      setAuthNotice(createNotice(`Login failed: ${error.message}`, "error"));
+      setAuthNotice(createNotice(`登录失败：${error.message}`, "error"));
     } finally {
       setAuthBusy(false);
     }
@@ -418,7 +428,8 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
 
     setAuth(EMPTY_AUTH);
     setAuthModalOpen(false);
-    setAuthNotice(createNotice("Signed out successfully.", "success"));
+    setAccountPopoverOpen(false);
+    setAuthNotice(createNotice("已成功退出登录。", "success"));
     await loadRemoteSettings(true);
     await loadDocuments(true);
   }
@@ -446,11 +457,12 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
   }
 
   async function handleUpload(mode) {
-    if (!ensureAdmin(`Uploading files to ${mode.toUpperCase()}`)) return;
+    const modeLabel = formatIndexingMode(mode);
+    if (!ensureAdmin(`上传文件到 ${modeLabel}`)) return;
 
     const files = mode === "rag" ? ragFiles : lightragFiles;
     if (!files.length) {
-      setDocumentNotice(createNotice("Choose one or more files before uploading.", "warning"));
+      setDocumentNotice(createNotice("请先选择一个或多个文件再上传。", "warning"));
       return;
     }
 
@@ -459,7 +471,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
     formData.append("indexing_type", mode);
     formData.append("parser", settings.parser);
 
-    setDocumentNotice(createNotice(`Uploading ${files.length} file(s)...`));
+    setDocumentNotice(createNotice(`正在上传 ${files.length} 个文件到 ${modeLabel}...`));
 
     try {
       const response = await fetch(`${apiBase}/documents/upload`, {
@@ -482,21 +494,20 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
       await loadDocuments(true);
 
       if (failures.length) {
-        setDocumentNotice(createNotice(`Upload finished with warnings: ${failures.join(" | ")}`, "warning"));
+        setDocumentNotice(createNotice(`上传完成，但有警告：${failures.join(" | ")}`, "warning"));
       } else {
-        setDocumentNotice(
-          createNotice(`${mode.toUpperCase()} upload finished and processing was queued.`, "success")
-        );
+        setDocumentNotice(createNotice(`${modeLabel} 上传完成，处理任务已入队。`, "success"));
       }
     } catch (error) {
-      setDocumentNotice(createNotice(`Upload failed: ${error.message}`, "error"));
+      setDocumentNotice(createNotice(`上传失败：${error.message}`, "error"));
     }
   }
 
   async function handleProcessDocument(documentId, mode) {
-    if (!ensureAdmin(`Starting ${mode.toUpperCase()} processing`)) return;
+    const modeLabel = formatIndexingMode(mode);
+    if (!ensureAdmin(`启动 ${modeLabel} 处理`)) return;
 
-    setDocumentNotice(createNotice(`Queueing ${mode.toUpperCase()} processing...`));
+    setDocumentNotice(createNotice(`正在提交 ${modeLabel} 处理任务...`));
 
     try {
       const response = await fetch(
@@ -510,14 +521,14 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
       if (!response.ok) throw new Error(extractApiError(data, response.status));
 
       await loadDocuments(true);
-      setDocumentNotice(createNotice("Processing job queued successfully.", "success"));
+      setDocumentNotice(createNotice("处理任务已成功加入队列。", "success"));
     } catch (error) {
-      setDocumentNotice(createNotice(`Failed to queue processing: ${error.message}`, "error"));
+      setDocumentNotice(createNotice(`提交处理任务失败：${error.message}`, "error"));
     }
   }
 
   async function handleRetryDocument(documentId, jobId) {
-    if (!ensureAdmin("Retrying a failed processing job")) return;
+    if (!ensureAdmin("重试失败的处理任务")) return;
 
     try {
       const response = await fetch(
@@ -531,14 +542,14 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
       if (!response.ok) throw new Error(extractApiError(data, response.status));
 
       await loadDocuments(true);
-      setDocumentNotice(createNotice("Retry job queued successfully.", "success"));
+      setDocumentNotice(createNotice("重试任务已成功加入队列。", "success"));
     } catch (error) {
-      setDocumentNotice(createNotice(`Retry failed: ${error.message}`, "error"));
+      setDocumentNotice(createNotice(`重试失败：${error.message}`, "error"));
     }
   }
 
   async function handleCancelJob(jobId) {
-    if (!ensureAdmin("Cancelling a processing job")) return;
+    if (!ensureAdmin("取消处理任务")) return;
 
     try {
       const response = await fetch(`${apiBase}/documents/jobs/${encodeURIComponent(jobId)}/cancel`, {
@@ -549,15 +560,15 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
       if (!response.ok) throw new Error(extractApiError(data, response.status));
 
       await loadDocuments(true);
-      setDocumentNotice(createNotice("Processing job cancelled.", "success"));
+      setDocumentNotice(createNotice("处理任务已取消。", "success"));
     } catch (error) {
-      setDocumentNotice(createNotice(`Cancel failed: ${error.message}`, "error"));
+      setDocumentNotice(createNotice(`取消失败：${error.message}`, "error"));
     }
   }
 
   async function handleDeleteDocument(documentId) {
-    if (!ensureAdmin("Deleting a document")) return;
-    if (typeof window !== "undefined" && !window.confirm("Delete this document permanently?")) return;
+    if (!ensureAdmin("删除文档")) return;
+    if (typeof window !== "undefined" && !window.confirm("确定要永久删除这份文档吗？")) return;
 
     try {
       const response = await fetch(`${apiBase}/documents/${encodeURIComponent(documentId)}`, {
@@ -568,9 +579,9 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
       if (!response.ok) throw new Error(extractApiError(data, response.status));
 
       await loadDocuments(true);
-      setDocumentNotice(createNotice("Document deleted successfully.", "success"));
+      setDocumentNotice(createNotice("文档已删除。", "success"));
     } catch (error) {
-      setDocumentNotice(createNotice(`Delete failed: ${error.message}`, "error"));
+      setDocumentNotice(createNotice(`删除失败：${error.message}`, "error"));
     }
   }
 
@@ -581,7 +592,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
     const sessionId = activeSession.id;
     const pendingId = createId("message");
     const nextTitle =
-      activeSession.messages.length === 0 && /^Session \d+$/.test(activeSession.title)
+      activeSession.messages.length === 0 && /^会话 \d+$/.test(activeSession.title)
         ? prompt.slice(0, 24)
         : activeSession.title;
 
@@ -603,7 +614,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
                 {
                   id: pendingId,
                   role: "assistant",
-                  content: "Thinking through the answer...",
+                  content: "正在整理答案...",
                   createdAt: new Date().toISOString(),
                   sources: [],
                   pending: true
@@ -616,7 +627,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
 
     setQuestion("");
     setChatBusy(true);
-    setWorkspaceNotice(createNotice("Submitting your question to the backend..."));
+    setWorkspaceNotice(createNotice("正在将问题提交到后端..."));
 
     try {
       const response = await fetch(`${apiBase}/chat`, {
@@ -649,7 +660,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
         focusDocumentId: normalizeText(data?.focus_document_id)
       });
 
-      setWorkspaceNotice(createNotice("Answer received successfully.", "success"));
+      setWorkspaceNotice(createNotice("已成功收到回答。", "success"));
 
       if (data?.graph?.nodes?.length || data?.graph?.edges?.length) {
         const nextGraph = normalizeGraphData(data.graph);
@@ -660,7 +671,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
           focusEntityId: nextGraph.focus_entity_id || normalizeText(data?.focus_entity_id)
         });
         setGraphOpen(true);
-        setGraphNotice(createNotice("Graph context updated from the chat response.", "success"));
+        setGraphNotice(createNotice("图谱上下文已根据问答结果更新。", "success"));
       } else {
         await loadGraph({
           documentId: normalizeText(data?.focus_document_id),
@@ -671,12 +682,12 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
       replaceMessage(sessionId, pendingId, {
         id: pendingId,
         role: "assistant",
-        content: `The answer request failed: ${error.message}`,
+        content: `回答请求失败：${error.message}`,
         createdAt: new Date().toISOString(),
         sources: [],
         error: true
       });
-      setWorkspaceNotice(createNotice(`Chat request failed: ${error.message}`, "error"));
+      setWorkspaceNotice(createNotice(`问答请求失败：${error.message}`, "error"));
     } finally {
       setChatBusy(false);
     }
@@ -685,7 +696,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
   async function loadGraph(context = {}) {
     setGraphBusy(true);
     setGraphOpen(true);
-    setGraphNotice(createNotice("Loading graph..."));
+    setGraphNotice(createNotice("正在加载图谱..."));
 
     try {
       const documentId = resolveGraphDocumentId(context.documentId);
@@ -693,7 +704,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
 
       if (!documentId && !focusEntityId) {
         setGraphData(null);
-        setGraphNotice(createNotice("Select a ready document or graph search result first.", "warning"));
+        setGraphNotice(createNotice("请先选择可用文档或图谱搜索结果。", "warning"));
         return;
       }
 
@@ -719,12 +730,12 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
       });
 
       if (nextGraph.nodes.length) {
-        setGraphNotice(createNotice(`Loaded ${nextGraph.nodes.length} graph node(s).`, "success"));
+        setGraphNotice(createNotice(`已加载 ${nextGraph.nodes.length} 个图谱节点。`, "success"));
       } else {
-        setGraphNotice(createNotice("The graph request succeeded but returned no nodes.", "warning"));
+        setGraphNotice(createNotice("图谱请求成功，但没有返回节点。", "warning"));
       }
     } catch (error) {
-      setGraphNotice(createNotice(`Failed to load graph: ${error.message}`, "error"));
+      setGraphNotice(createNotice(`加载图谱失败：${error.message}`, "error"));
     } finally {
       setGraphBusy(false);
     }
@@ -734,7 +745,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
     const query = normalizeText(graphSearch);
     if (!query) {
       setGraphSearchResults([]);
-      setGraphNotice(createNotice("Enter a keyword before searching the graph.", "warning"));
+      setGraphNotice(createNotice("搜索图谱前请输入关键词。", "warning"));
       return;
     }
 
@@ -758,19 +769,19 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
       setGraphSearchResults(items);
 
       if (items.length) {
-        setGraphNotice(createNotice(`Found ${items.length} matching graph item(s).`, "success"));
+        setGraphNotice(createNotice(`找到 ${items.length} 个匹配的图谱项。`, "success"));
       } else {
-        setGraphNotice(createNotice("No graph search matches were found.", "warning"));
+        setGraphNotice(createNotice("没有找到匹配的图谱结果。", "warning"));
       }
     } catch (error) {
-      setGraphNotice(createNotice(`Graph search failed: ${error.message}`, "error"));
+      setGraphNotice(createNotice(`图谱搜索失败：${error.message}`, "error"));
     } finally {
       setGraphBusy(false);
     }
   }
 
   async function handlePingApi() {
-    setApiStatusText("Checking backend API...");
+    setApiStatusText("正在检查后端 API...");
 
     try {
       const response = await fetch(`${apiBase}/settings/models`, {
@@ -779,23 +790,23 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
       const data = await parseJsonResponse(response);
       if (!response.ok) throw new Error(extractApiError(data, response.status));
 
-      setApiStatusText(`Connected. Active LLM: ${data?.llm_model || settings.llmModel}`);
-      setSettingsNotice(createNotice("Backend API is reachable.", "success"));
+      setApiStatusText(`连接正常，当前 LLM：${data?.llm_model || settings.llmModel}`);
+      setSettingsNotice(createNotice("后端 API 可正常访问。", "success"));
     } catch (error) {
-      setApiStatusText(`Connection failed: ${error.message}`);
-      setSettingsNotice(createNotice(`Backend API check failed: ${error.message}`, "error"));
+      setApiStatusText(`连接失败：${error.message}`);
+      setSettingsNotice(createNotice(`后端 API 检查失败：${error.message}`, "error"));
     }
   }
 
   function handleSaveLocalSettings() {
     writeStoredJson(STORAGE_KEYS.settings, settings);
-    setSettingsNotice(createNotice("Local settings saved.", "success"));
+    setSettingsNotice(createNotice("本地设置已保存。", "success"));
   }
 
   async function handleSyncRemoteSettings() {
-    if (!ensureAdmin("Syncing remote settings")) return;
+    if (!ensureAdmin("同步远端设置")) return;
 
-    setSettingsNotice(createNotice("Syncing local settings to the backend..."));
+    setSettingsNotice(createNotice("正在把本地设置同步到后端..."));
 
     try {
       const response = await fetch(`${apiBase}/settings/models`, {
@@ -811,34 +822,37 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
 
       applyRemoteSettings(data);
       setRemoteSettingsPreview(JSON.stringify(data, null, 2));
-      setSettingsNotice(createNotice("Remote settings synced successfully.", "success"));
+      setSettingsNotice(createNotice("远端设置同步成功。", "success"));
     } catch (error) {
-      setSettingsNotice(createNotice(`Remote sync failed: ${error.message}`, "error"));
+      setSettingsNotice(createNotice(`远端同步失败：${error.message}`, "error"));
     }
   }
 
   return (
     <div className="dashboard-app">
       <div className="dashboard-shell">
-        <aside className="dashboard-sidebar">
-          <div className="brand-card">
+        <header className="dashboard-topbar">
+          <div className="topbar-brand">
             <div className="brand-mark">EKG</div>
             <div>
-              <p className="eyebrow">Enterprise Knowledge Graph</p>
-              <h1>Blue-white retrieval cockpit</h1>
-              <p className="brand-copy">
-                A React workspace for document processing, retrieval chat, and knowledge graph review.
-              </p>
+              <p className="eyebrow">企业级知识图谱</p>
+              <h1 className="brand-title">知识中枢控制台</h1>
+              <p className="brand-copy">文档处理、检索问答与图谱查看统一在一个界面完成。</p>
             </div>
           </div>
 
-          <nav className="sidebar-nav">
+          <nav className="topbar-nav" aria-label="主导航">
             {NAV_ITEMS.map((item) => (
               <Link
                 key={item.id}
                 href={item.href}
                 className={`nav-link ${currentSection === item.id ? "is-active" : ""}`}
-                onClick={() => startTransition(() => setCurrentSection(item.id))}
+                onClick={() =>
+                  startTransition(() => {
+                    setCurrentSection(item.id);
+                    setAccountPopoverOpen(false);
+                  })
+                }
               >
                 <span className="nav-copy">
                   <strong>{item.label}</strong>
@@ -848,101 +862,140 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
             ))}
           </nav>
 
-          <section className="sidebar-panel">
-            <div className="panel-row">
-              <div>
-                <p className="eyebrow">Sessions</p>
-                <h2>Conversation history</h2>
+          <div className="topbar-tools">
+            <div className="topbar-mini-metrics">
+              <div className="topbar-stat">
+                <span>就绪文档</span>
+                <strong>{readyDocuments.length}</strong>
               </div>
-              <button
-                className="button button-secondary"
-                type="button"
-                onClick={() => {
-                  const next = createSession(sessions.length + 1);
-                  startTransition(() => {
-                    setSessions((current) => [next, ...current]);
-                    setActiveSessionId(next.id);
-                  });
-                  setWorkspaceNotice(createNotice("Created a new empty session.", "success"));
-                }}
-              >
-                New
-              </button>
+              <div className="topbar-stat">
+                <span>检索模式</span>
+                <strong>{formatRetrievalMode(settings.retrievalMode)}</strong>
+              </div>
             </div>
 
-            <div className="session-list">
-              {sessions.map((session) => (
+            <div className="account-menu">
+              {accountPopoverOpen ? (
                 <button
-                  key={session.id}
+                  className="account-popover-backdrop"
                   type="button"
-                  className={`session-card ${session.id === activeSession?.id ? "is-active" : ""}`}
-                  onClick={() => setActiveSessionId(session.id)}
-                >
-                  <strong>{session.title}</strong>
-                  <span>{session.messages.length} messages</span>
-                  <small>{formatShortDate(session.createdAt)}</small>
-                </button>
-              ))}
-            </div>
-          </section>
+                  aria-label="关闭账户菜单"
+                  onClick={() => setAccountPopoverOpen(false)}
+                />
+              ) : null}
 
-          <section className="sidebar-panel">
-            <div className="panel-row">
-              <div>
-                <p className="eyebrow">Access</p>
-                <h2>Account status</h2>
-              </div>
-              <StatusPill tone={auth.accessToken ? "success" : "neutral"}>
-                {summarizeRole(auth)}
-              </StatusPill>
-            </div>
-
-            <div className="account-card">
-              <strong>{auth.user?.username || "Guest"}</strong>
-              <span>{summarizeRole(auth)}</span>
-              <small>
-                {auth.expiresAt ? `Expires at ${formatDateTime(auth.expiresAt)}` : "No active session."}
-              </small>
-            </div>
-
-            <FeedbackBanner notice={authNotice} compact />
-
-            <div className="action-row">
-              <button className="button button-primary" type="button" onClick={() => setAuthModalOpen(true)}>
-                {auth.accessToken ? "Switch account" : "Sign in"}
-              </button>
               <button
-                className="button button-secondary"
+                className={`account-trigger ${accountPopoverOpen ? "is-open" : ""}`}
                 type="button"
-                onClick={handleLogout}
-                disabled={!auth.accessToken}
+                onClick={() => setAccountPopoverOpen((open) => !open)}
               >
-                Sign out
+                <span className="account-trigger-avatar">{accountInitial}</span>
+                <span className="account-trigger-copy">
+                  <strong>{accountName}</strong>
+                  <small>{summarizeRole(auth)}</small>
+                </span>
               </button>
-            </div>
-          </section>
 
-          <section className="sidebar-panel sidebar-stats">
-            <MetricCard label="Ready docs" value={String(readyDocuments.length)} />
-            <MetricCard label="Retrieval mode" value={settings.retrievalMode.toUpperCase()} />
-            <MetricCard label="Graph node limit" value={String(settings.graphNodeLimit)} />
-          </section>
-        </aside>
+              {accountPopoverOpen ? (
+                <section className="account-popover">
+                  <div className="panel-row">
+                    <div>
+                      <p className="eyebrow">账户</p>
+                      <h3>账户状态</h3>
+                    </div>
+                    <StatusPill tone={auth.accessToken ? "success" : "neutral"}>
+                      {summarizeRole(auth)}
+                    </StatusPill>
+                  </div>
+
+                  <div className="account-card">
+                    <strong>{accountName}</strong>
+                    <span>{summarizeRole(auth)}</span>
+                    <small>{accountExpiryText}</small>
+                  </div>
+
+                  <FeedbackBanner notice={authNotice} compact />
+
+                  <div className="action-row">
+                    <button
+                      className="button button-primary"
+                      type="button"
+                      onClick={() => {
+                        setAccountPopoverOpen(false);
+                        setAuthModalOpen(true);
+                      }}
+                    >
+                      {auth.accessToken ? "切换账户" : "登录"}
+                    </button>
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      onClick={() => void handleLogout()}
+                      disabled={!auth.accessToken}
+                    >
+                      退出登录
+                    </button>
+                  </div>
+                </section>
+              ) : null}
+            </div>
+          </div>
+        </header>
 
         <main className="dashboard-main">
-          <header className="hero-panel">
-            <div>
-              <p className="eyebrow">{currentSection}</p>
-              <h2>{pageCopy.title}</h2>
-              <p className="hero-summary">{pageCopy.summary}</p>
-            </div>
+          <section className="overview-grid">
+            <header className="hero-panel">
+              <div>
+                <p className="eyebrow">{currentSectionMeta.kicker}</p>
+                <h2>{pageCopy.title}</h2>
+                <p className="hero-summary">{pageCopy.summary}</p>
+              </div>
 
-            <div className="hero-metrics">
-              <MetricCard label="Access" value={summarizeRole(auth)} />
-              <MetricCard label="Selected docs" value={String(selectedDocuments.length)} />
-              <MetricCard label="Messages" value={String(activeSession?.messages?.length || 0)} />
-            </div>
-          </header>
+              <div className="hero-metrics">
+                <MetricCard label="当前权限" value={summarizeRole(auth)} />
+                <MetricCard label="已选文档" value={String(selectedDocuments.length)} />
+                <MetricCard label="消息数" value={String(activeSession?.messages?.length || 0)} />
+              </div>
+            </header>
+
+            <section className="panel-card session-panel">
+              <div className="panel-row">
+                <div>
+                  <p className="eyebrow">会话</p>
+                  <h3>聊天会话</h3>
+                </div>
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  onClick={() => {
+                    const next = createSession(sessions.length + 1);
+                    startTransition(() => {
+                      setSessions((current) => [next, ...current]);
+                      setActiveSessionId(next.id);
+                    });
+                    setWorkspaceNotice(createNotice("已创建新的空白会话。", "success"));
+                  }}
+                >
+                  新建会话
+                </button>
+              </div>
+
+              <div className="session-list">
+                {sessions.map((session) => (
+                  <button
+                    key={session.id}
+                    type="button"
+                    className={`session-card ${session.id === activeSession?.id ? "is-active" : ""}`}
+                    onClick={() => setActiveSessionId(session.id)}
+                  >
+                    <strong>{session.title}</strong>
+                    <span>{session.messages.length} 条消息</span>
+                    <small>{formatShortDate(session.createdAt)}</small>
+                  </button>
+                ))}
+              </div>
+            </section>
+          </section>
 
           <div className="section-scroller">
             {currentSection === "workspace" ? (
@@ -968,7 +1021,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
                 onExportGraph={() =>
                   graphData?.nodes?.length || graphData?.edges?.length
                     ? downloadJson("knowledge-graph.json", graphData)
-                    : setGraphNotice(createNotice("Load a graph before exporting it.", "warning"))
+                    : setGraphNotice(createNotice("请先加载图谱再导出。", "warning"))
                 }
                 graphSearch={graphSearch}
                 setGraphSearch={setGraphSearch}
@@ -1035,10 +1088,10 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
         </main>
       </div>
 
-      <ModalShell open={authModalOpen} title="Sign in" onClose={() => setAuthModalOpen(false)}>
+      <ModalShell open={authModalOpen} title="账户登录" onClose={() => setAuthModalOpen(false)}>
         <form className="modal-form" onSubmit={handleLoginSubmit}>
           <label className="field-block">
-            <span>Username</span>
+            <span>用户名</span>
             <input
               type="text"
               value={authForm.username}
@@ -1050,7 +1103,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
           </label>
 
           <label className="field-block">
-            <span>Password</span>
+            <span>密码</span>
             <input
               type="password"
               value={authForm.password}
@@ -1065,28 +1118,28 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
 
           <div className="action-row action-row-end">
             <button className="button button-secondary" type="button" onClick={() => setAuthModalOpen(false)}>
-              Close
+              关闭
             </button>
             <button className="button button-primary" type="submit" disabled={authBusy}>
-              {authBusy ? "Signing in..." : "Sign in"}
+              {authBusy ? "登录中..." : "登录"}
             </button>
           </div>
         </form>
       </ModalShell>
 
-      <ModalShell open={docPickerOpen} title="Select session documents" onClose={() => setDocPickerOpen(false)} wide>
+      <ModalShell open={docPickerOpen} title="选择会话文档" onClose={() => setDocPickerOpen(false)} wide>
         <div className="modal-toolbar">
           <input
             type="text"
             value={docPickerSearch}
             onChange={(event) => setDocPickerSearch(event.target.value)}
-            placeholder="Search documents by name, file type, parser, or mode"
+            placeholder="按名称、文件类型、解析器或模式搜索文档"
           />
 
           <select value={docPickerStatusFilter} onChange={(event) => setDocPickerStatusFilter(event.target.value)}>
-            {STATUS_FILTERS.map((option) => (
-              <option key={option} value={option}>
-                {option}
+            {STATUS_FILTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
               </option>
             ))}
           </select>
@@ -1109,7 +1162,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
                 }))
               }
             >
-              Select ready
+              选择可用项
             </button>
 
             <button
@@ -1122,7 +1175,7 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
                 }))
               }
             >
-              Clear
+              清空
             </button>
           </div>
         </div>
@@ -1152,32 +1205,32 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
                   <div>
                     <strong>{document.name}</strong>
                     <span>
-                      {document.file_type.toUpperCase()} and parser {document.parser}
+                      {document.file_type.toUpperCase()}，解析器 {document.parser}
                     </span>
                   </div>
 
                   <StatusPill tone={getStatusTone(getDocumentStatus(document))}>
-                    {getDocumentStatus(document)}
+                    {getStatusLabel(getDocumentStatus(document))}
                   </StatusPill>
                 </label>
               );
             })
           ) : (
-            <div className="empty-block">No documents match the current picker filters.</div>
+            <div className="empty-block">没有文档符合当前筛选条件。</div>
           )}
         </div>
       </ModalShell>
 
-      <ModalShell open={!!citationSource} title="Source citation" onClose={() => setCitationSource(null)}>
+      <ModalShell open={!!citationSource} title="来源引用" onClose={() => setCitationSource(null)}>
         {citationSource ? (
           <div className="citation-stack">
             <div className="citation-meta">
-              <strong>{citationSource.document || "Source"}</strong>
-              <span>score: {Number(citationSource.score || 0).toFixed(3)}</span>
-              <span>page: {citationSource.page ?? "-"}</span>
-              <span>chunk: {citationSource.chunk ?? "-"}</span>
+              <strong>{citationSource.document || "来源"}</strong>
+              <span>相关度：{Number(citationSource.score || 0).toFixed(3)}</span>
+              <span>页码：{citationSource.page ?? "-"}</span>
+              <span>片段：{citationSource.chunk ?? "-"}</span>
             </div>
-            <div className="citation-body">{citationSource.snippet || "No snippet was returned."}</div>
+            <div className="citation-body">{citationSource.snippet || "没有返回引用片段。"}</div>
           </div>
         ) : null}
       </ModalShell>

@@ -1,8 +1,8 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Enterprise Knowledge Graph",
-  description: "React workspace for document retrieval, chat, and knowledge graph operations."
+  title: "企业级知识图谱工作台",
+  description: "用于文档检索、问答交互与知识图谱操作的中文工作台。"
 };
 
 export default function RootLayout({ children }) {
