@@ -54,11 +54,7 @@ class AuthService:
             password=self.settings.auth_admin_password,
             role="admin",
         )
-        self._upsert_seed_user(
-            username=self.settings.auth_member_username,
-            password=self.settings.auth_member_password,
-            role="member",
-        )
+        self.repository.delete_non_admin_users(self.settings.auth_admin_username)
 
     def login(self, payload: LoginRequest) -> LoginResponse:
         user = self.repository.get_user_by_username(payload.username.strip())

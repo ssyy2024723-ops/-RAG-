@@ -62,7 +62,6 @@ class DocumentResponse(BaseModel):
     name: str
     original_filename: str
     file_type: str
-    collection: str
     status: str
     current_indexing_type: str | None = None
     parser: str

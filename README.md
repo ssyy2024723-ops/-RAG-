@@ -1,16 +1,18 @@
 # 企业级知识图谱
 
-一个面向企业知识沉淀场景的文档问答与知识图谱工作台。项目采用 `FastAPI + Next.js` 架构，提供文档上传、解析处理、问答检索、图谱查询、参数配置和基础账号认证能力。
+一个基于 `FastAPI + Next.js` 的知识图谱与文档问答项目，当前产品形态已经收口为：
 
-当前前端已经统一为 `Next.js 16 + React 19` 工作台应用，不再使用旧版静态 `html/js/css` 入口。
+- 匿名用户前台：可查看文档列表、发起问答、查看图谱与图谱搜索、读取脱敏后的模型设置
+- 管理员后台：需登录后才可上传文档、触发处理、重试/取消/删除任务、修改系统设置
+- 单一全局知识库：不再区分 `public/private` 或多知识库，所有可用能力都围绕一个全局文档库展开
 
-## 功能概览
+## 主要能力
 
-- 文档库：上传文档、查看状态、触发 RAG / LightRAG 处理、重试、取消、删除
-- 问答工作台：按会话组织消息，结合所选文档进行检索问答
-- 图谱检查器：按文档加载图谱、搜索节点、查看节点详情和关联边
-- 参数配置：模型、检索、解析、图谱范围等参数可本地保存并同步到后端
-- 认证体系：支持管理员和普通成员两类账号
+- 文档上传与处理：支持 `RAG` 和 `LightRAG`
+- 问答联动：从已就绪文档中检索上下文并返回答案
+- 图谱浏览：支持图谱查看、实体搜索、聚焦节点切换
+- 系统设置：支持模型、检索、图谱和处理参数配置
+- 权限收口：只有管理员登录；普通用户默认为匿名访客
 
 ## 技术栈
 
@@ -19,15 +21,14 @@
 - FastAPI
 - SQLAlchemy 2
 - Alembic
-- Pydantic 2 / pydantic-settings
-- SQLite 或 PostgreSQL
+- Pydantic 2
+- SQLite / PostgreSQL
 - LightRAG
 
 ### 前端
 
 - Next.js 16
 - React 19
-- React DOM 19
 
 ## 目录结构
 
@@ -46,26 +47,47 @@
 |   |   |-- app/
 |   |   |-- components/
 |   |   `-- lib/
-|   |-- next.config.mjs
 |   |-- package.json
 |   `-- package-lock.json
 `-- README.md
 ```
 
-## 环境要求
+## 运行环境
 
 - Python `3.11`
 - Node.js `>= 20.9.0`
-- Windows 本地开发推荐 Node.js 22
-- 数据库可选：
-  - SQLite：适合本地快速启动
-  - PostgreSQL：适合更接近生产的联调
+- Windows 下建议使用较新的 Node.js 版本
 
-说明：
+## 产品权限模型
 
-- 前端脚本已处理 Windows 非 ASCII 路径问题，仓库放在中文目录下也可以运行 `npm run dev / build / start`
-- 前端开发环境默认推荐使用 `http://localhost:3000`
-- `http://127.0.0.1:3000` 也已兼容支持
+### 匿名用户可用
+
+- `GET /api/v1/documents`
+- `POST /api/v1/chat`
+- `GET /api/v1/kg/search`
+- `GET /api/v1/kg/graph`
+- `GET /api/v1/settings/models`
+
+### 管理员专用
+
+- `POST /api/v1/auth/login`
+- `GET /api/v1/auth/me`
+- `POST /api/v1/auth/logout`
+- `POST /api/v1/documents/upload`
+- `POST /api/v1/documents/{document_id}/process`
+- `GET /api/v1/documents/{document_id}/jobs`
+- `GET /api/v1/documents/jobs/{job_id}`
+- `POST /api/v1/documents/{document_id}/jobs/{job_id}/retry`
+- `POST /api/v1/documents/jobs/{job_id}/cancel`
+- `DELETE /api/v1/documents/{document_id}`
+- `PUT /api/v1/settings/models`
+
+## 单一全局知识库说明
+
+- 新上传的文档默认写入 `global`
+- 数据库中的 `documents.collection` 列仍然保留，但只作为遗留字段
+- 老客户端即使继续传 `collection`，后端也会忽略，不影响结果
+- 前端与公开响应中不再暴露 `public/private` 产品概念
 
 ## 快速开始
 
@@ -76,26 +98,31 @@ cd backend
 Copy-Item .env.example .env
 ```
 
-首次本地启动，建议优先把数据库改成 SQLite：
+如果只想本地快速启动，可以直接用 SQLite：
 
 ```env
 EKG_DATABASE_URL=sqlite:///./storage/app.db
 ```
 
-至少检查这些配置项：
+本地最常用的环境变量：
 
 - `EKG_DATABASE_URL`
 - `EKG_CORS_ORIGINS`
 - `EKG_LLM_API_BASE`
 - `EKG_LLM_API_KEY`
+- `EKG_LLM_ALLOW_FAKE_FALLBACK`
 - `EKG_EMBEDDING_PROVIDER`
 - `EKG_RERANK_PROVIDER`
 - `EKG_AUTH_ADMIN_USERNAME`
 - `EKG_AUTH_ADMIN_PASSWORD`
-- `EKG_AUTH_MEMBER_USERNAME`
-- `EKG_AUTH_MEMBER_PASSWORD`
 
-### 2. 安装并启动后端
+如果没有真实 LLM Key，又想先把聊天链路跑通，可以在开发环境里设置：
+
+```env
+EKG_LLM_ALLOW_FAKE_FALLBACK=true
+```
+
+### 2. 启动后端
 
 ```powershell
 cd backend
@@ -106,13 +133,12 @@ alembic upgrade head
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-后端访问地址：
+启动后可访问：
 
-- API 根路径：`http://127.0.0.1:8000/api/v1`
-- OpenAPI 文档：`http://127.0.0.1:8000/docs`
-- 根路径：`http://127.0.0.1:8000/`
+- API：`http://127.0.0.1:8000/api/v1`
+- OpenAPI：`http://127.0.0.1:8000/docs`
 
-### 3. 安装并启动前端
+### 3. 启动前端
 
 ```powershell
 cd frontend
@@ -120,127 +146,94 @@ npm install
 npm run dev
 ```
 
-前端访问地址：
+启动后可访问：
 
-- 推荐：`http://localhost:3000`
-- 兼容：`http://127.0.0.1:3000`
+- 前端：`http://127.0.0.1:3000`
 
 说明：
 
-- 本地文档和浏览器书签请优先使用 `http://localhost:3000`
-- 当前 `next.config.mjs` 已显式允许 `127.0.0.1` 作为开发访问域名，避免页面能打开但按钮无响应
+- 项目已经对 Windows 下非 ASCII 路径做了兼容处理，前端脚本会自动绕开 Next.js 的原生路径问题
+- 建议优先使用 `http://127.0.0.1:3000`
 
 ## PostgreSQL 启动方式
 
-如果你希望用 PostgreSQL 联调：
+如果你想切换到 PostgreSQL：
 
 ```powershell
 cd backend
 docker compose -f docker-compose.postgres.yml up -d
 ```
 
-默认值：
-
-- 数据库名：`enterprise_kg`
-- 用户名：`postgres`
-- 密码：`postgres`
-- 端口：`5432`
-
-然后把 `.env` 中的 `EKG_DATABASE_URL` 改为 PostgreSQL 连接串，再执行迁移并启动后端。
-
-## 默认账号
-
-系统启动时会自动确保两个种子账号存在，账号名和密码取自 `.env`：
-
-- 管理员：`EKG_AUTH_ADMIN_USERNAME` / `EKG_AUTH_ADMIN_PASSWORD`
-- 成员：`EKG_AUTH_MEMBER_USERNAME` / `EKG_AUTH_MEMBER_PASSWORD`
-
-默认示例值见 `backend/.env.example`，正式使用前请改成自己的密码。
-
-## 前端路由
-
-- `/`：统一工作台
-- `/documents`：进入工作台并默认打开文档库抽屉
-- `/settings`：进入工作台并默认打开设置抽屉
-- `/kg`：进入工作台并默认展开图谱区域
-
-## 后端接口概览
-
-### 认证
-
-- `POST /api/v1/auth/login`
-- `GET /api/v1/auth/me`
-- `POST /api/v1/auth/logout`
-
-### 聊天
-
-- `POST /api/v1/chat`
-
-### 文档
-
-- `GET /api/v1/documents`
-- `POST /api/v1/documents/upload`
-- `POST /api/v1/documents/{document_id}/process`
-- `GET /api/v1/documents/{document_id}/jobs`
-- `GET /api/v1/documents/jobs/{job_id}`
-- `POST /api/v1/documents/{document_id}/jobs/{job_id}/retry`
-- `POST /api/v1/documents/jobs/{job_id}/cancel`
-- `DELETE /api/v1/documents/{document_id}`
-
-### 图谱
-
-- `GET /api/v1/kg/search`
-- `GET /api/v1/kg/graph`
-
-### 设置
-
-- `GET /api/v1/settings/models`
-- `PUT /api/v1/settings/models`
-
-## 常用命令
-
-### 前端
+然后在 `backend/.env` 中把 `EKG_DATABASE_URL` 改成 PostgreSQL 连接串，再执行：
 
 ```powershell
-cd frontend
-npm run dev
-npm run build
-npm run start
+alembic upgrade head
 ```
+
+## 前端页面
+
+- `/`：知识工作台
+- `/documents`：文档库页面
+- `/settings`：运行设置页面
+- `/kg`：图谱页面
+
+说明：
+
+- 未登录时，右上角不会显示“文档库 / 运行设置”入口
+- 但匿名用户仍可通过工作台中的轻量入口完成文档快速选择与问答
+
+## 测试与构建
 
 ### 后端测试
 
 ```powershell
 cd backend
 .\.venv\Scripts\Activate.ps1
-python -m pytest tests/test_api.py -q
+python -m pytest -q
+```
+
+### 前端构建
+
+```powershell
+cd frontend
+npm run build
+```
+
+### 前端生产启动
+
+```powershell
+cd frontend
+npm run start
 ```
 
 ## 常见问题
 
-### 1. 页面能打开，但按钮没反应
+### 1. 前端能打开，但聊天失败
 
-优先检查你访问的是不是 `http://localhost:3000`。  
-开发环境虽然也支持 `http://127.0.0.1:3000`，但如果本地环境残留旧缓存，先切回 `localhost` 最稳妥。
+通常先检查：
 
-### 2. 后端启动失败
+- 后端是否已启动
+- `EKG_LLM_API_BASE` / `EKG_LLM_API_KEY` 是否正确
+- 如果没有真实 Key，是否开启了 `EKG_LLM_ALLOW_FAKE_FALLBACK=true`
 
-优先检查：
+### 2. 后端迁移失败
 
-- Python 是否是 `3.11`
-- `.env` 是否存在
-- `EKG_DATABASE_URL` 是否有效
-- 是否执行过 `alembic upgrade head`
+通常检查：
 
-### 3. 模型能力不可用
+- Python 版本是否为 `3.11`
+- `.env` 是否正确
+- `EKG_DATABASE_URL` 是否可连通
+- 是否已执行 `alembic upgrade head`
 
-项目支持假模型回退与真实模型接入两种模式：
+### 3. 上传或处理任务不可用
 
-- 仅做前后端联调时，可先使用 `fake` provider
-- 需要真实嵌入、重排、问答效果时，请在 `.env` 中补齐对应模型服务地址和 API Key
+这是预期权限控制：
 
-## 说明
+- 匿名用户可以看文档、选文档、问答、看图谱
+- 只有管理员登录后才能上传、处理、重试、取消和删除文档
 
-- 前端源码主要位于 `frontend/src/app`、`frontend/src/components`、`frontend/src/lib`
-- 后端源码主要位于 `backend/app`
-- 当前前后端接口契约维持不变，前端仍通过 `/auth`、`/documents`、`/chat`、`/kg`、`/settings/models` 与后端交互
+## 补充说明
+
+- 后端更细的接口说明见 `backend/README.md`
+- 前端源码主要在 `frontend/src/app`、`frontend/src/components`、`frontend/src/lib`
+- 后端源码主要在 `backend/app`

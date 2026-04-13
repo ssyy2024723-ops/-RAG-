@@ -58,12 +58,20 @@ def process_document(
 
 
 @router.get("/{document_id}/jobs", response_model=ProcessingJobListResponse)
-def list_document_jobs(document_id: str, db: Session = Depends(get_db)) -> ProcessingJobListResponse:
+def list_document_jobs(
+    document_id: str,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+) -> ProcessingJobListResponse:
     return ProcessingJobListResponse(items=ProcessingService(db).list_jobs(document_id))
 
 
 @router.get("/jobs/{job_id}", response_model=ProcessingJobSummary)
-def get_job_status(job_id: str, db: Session = Depends(get_db)) -> ProcessingJobSummary:
+def get_job_status(
+    job_id: str,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+) -> ProcessingJobSummary:
     return ProcessingService(db).get_job_status(job_id)
 
 

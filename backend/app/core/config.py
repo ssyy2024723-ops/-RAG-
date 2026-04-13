@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     cors_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["http://127.0.0.1:3000", "http://localhost:3000"]
     )
-    default_collection: str = "public"
+    default_collection: str = "global"
     default_llm_model: str = "deepseek"
     llm_api_base: str = "https://api.example.com/v1"
     llm_api_key: str | None = None
@@ -51,8 +51,6 @@ class Settings(BaseSettings):
     default_rerank_instruction: str = "Please rerank the documents based on the query."
     auth_admin_username: str = "admin"
     auth_admin_password: str = "CHANGE_ME_ADMIN_PASSWORD"
-    auth_member_username: str = "member"
-    auth_member_password: str = "CHANGE_ME_MEMBER_PASSWORD"
     auth_token_ttl_hours: int = 12
 
     @field_validator("cors_origins", mode="before")

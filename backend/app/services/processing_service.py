@@ -338,6 +338,17 @@ class ProcessingService:
             message="Only queued or processing jobs can be cancelled.",
         )
 
+    def mark_worker_error(self, job_id: str, message: str) -> None:
+        job = self.repository.get_job(job_id)
+        if not job or job.status in {"ready", "failed", "cancelled"}:
+            return
+
+        document = self.repository.get_document(job.document_id)
+        if not document:
+            return
+
+        self._mark_job_failed(job, document, message)
+
     def run_job(self, job_id: str) -> None:
         job = self._get_job(job_id)
         document = self._get_document(job.document_id)
