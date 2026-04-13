@@ -11,7 +11,6 @@ import {
   createId,
   createNotice,
   createSession,
-  DEFAULT_DEBUG,
   DEFAULT_SETTINGS,
   EMPTY_AUTH,
   extractApiError,
@@ -22,7 +21,6 @@ import {
   getDocumentStatus,
   isAdmin,
   normalizeAuthState,
-  normalizeDebugSettings,
   normalizeGraphData,
   normalizeSettings,
   normalizeSessionBundle,
@@ -30,6 +28,8 @@ import {
   optionalAuthHeaders,
   parseJsonResponse,
   readStoredJson,
+  removeStoredJson,
+  sanitizeSettingsForStorage,
   STORAGE_KEYS,
   summarizeRole,
   writeStoredJson,
@@ -49,7 +49,6 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
   const [booted, setBooted] = useState(false);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [auth, setAuth] = useState(EMPTY_AUTH);
-  const [debugSettings, setDebugSettings] = useState(DEFAULT_DEBUG);
   const [sessions, setSessions] = useState([BOOTSTRAP_SESSION]);
   const [activeSessionId, setActiveSessionId] = useState(BOOTSTRAP_SESSION.id);
 
@@ -126,6 +125,7 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
   const processingSignature = documents
     .map((document) => `${document.id}:${getDocumentStatus(document)}:${document.latest_job?.id || ""}`)
     .join("|");
+  const adminEnabled = isAdmin(auth);
   const accountName = auth.user?.username || "访客";
   const accountInitial = normalizeText(accountName).slice(0, 1) || "访";
   const accountExpiryText = auth.expiresAt
@@ -135,9 +135,9 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
     activeDrawer === "documents" ? "文档库" : activeDrawer === "settings" ? "运行设置" : "统一工作台";
 
   useEffect(() => {
-    const storedSettings = normalizeSettings(readStoredJson(STORAGE_KEYS.settings, DEFAULT_SETTINGS));
-    const storedAuth = normalizeAuthState(readStoredJson(STORAGE_KEYS.auth, EMPTY_AUTH));
-    const storedDebug = normalizeDebugSettings(readStoredJson(STORAGE_KEYS.debug, DEFAULT_DEBUG));
+    const storedSettings = sanitizeSettingsForStorage(
+      readStoredJson(STORAGE_KEYS.settings, DEFAULT_SETTINGS)
+    );
     const storedBundle = normalizeSessionBundle(readStoredJson(STORAGE_KEYS.sessions, { sessions: [] }));
     const nextSessions = storedBundle.sessions.length ? storedBundle.sessions : [createSession(1)];
     const nextActiveSessionId =
@@ -146,10 +146,10 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
         : nextSessions[0].id;
 
     setSettings(storedSettings);
-    setAuth(storedAuth);
-    setDebugSettings(storedDebug);
     setSessions(nextSessions);
     setActiveSessionId(nextActiveSessionId);
+    removeStoredJson("ekg-react-auth");
+    removeStoredJson("ekg-react-debug");
     setBooted(true);
   }, []);
 
@@ -159,18 +159,8 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
 
   useEffect(() => {
     if (!booted) return;
-    writeStoredJson(STORAGE_KEYS.settings, settings);
+    writeStoredJson(STORAGE_KEYS.settings, sanitizeSettingsForStorage(settings));
   }, [booted, settings]);
-
-  useEffect(() => {
-    if (!booted) return;
-    writeStoredJson(STORAGE_KEYS.auth, auth);
-  }, [booted, auth]);
-
-  useEffect(() => {
-    if (!booted) return;
-    writeStoredJson(STORAGE_KEYS.debug, debugSettings);
-  }, [booted, debugSettings]);
 
   useEffect(() => {
     if (!booted) return;
@@ -231,19 +221,12 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
     const remote = normalizeSettings(data || {});
     setSettings((current) => ({
       ...current,
-      ...remote,
-      llmApiKey: remote.llmApiKey || current.llmApiKey,
-      embeddingApiKey: remote.embeddingApiKey || current.embeddingApiKey,
-      rerankApiKey: remote.rerankApiKey || current.rerankApiKey
+      ...remote
     }));
   }
 
   function updateSetting(key, value) {
     setSettings((current) => normalizeSettings({ ...current, [key]: value }));
-  }
-
-  function updateDebugSetting(key, value) {
-    setDebugSettings((current) => normalizeDebugSettings({ ...current, [key]: value }));
   }
 
   function updateActiveSession(updater) {
@@ -286,6 +269,7 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
 
   function openDrawer(drawer) {
     setAccountPopoverOpen(false);
+    setActiveDrawer("");
     setMobilePanel("");
     setActiveDrawer((current) => (current === drawer ? "" : drawer));
   }
@@ -359,10 +343,7 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
   }
 
   async function initializeDashboard() {
-    if (auth.accessToken) {
-      await refreshCurrentUser(true);
-    }
-    await loadRemoteSettings(true);
+    await loadRemoteSettings(true, EMPTY_AUTH);
     await loadDocuments(true);
   }
 
@@ -397,12 +378,12 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
     }
   }
 
-  async function loadRemoteSettings(silent = false) {
+  async function loadRemoteSettings(silent = false, authState = auth) {
     if (!silent) setSettingsNotice(createNotice("正在加载远端运行设置..."));
 
     try {
       const response = await fetch(`${apiBase}/settings/models`, {
-        headers: optionalAuthHeaders(auth)
+        headers: optionalAuthHeaders(authState)
       });
       const data = await parseJsonResponse(response);
       if (!response.ok) throw new Error(extractApiError(data, response.status));
@@ -466,12 +447,13 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
       const data = await parseJsonResponse(response);
       if (!response.ok) throw new Error(extractApiError(data, response.status));
 
-      setAuth(normalizeAuthState(data));
+      const nextAuth = normalizeAuthState(data);
+      setAuth(nextAuth);
       setAuthForm({ username: "", password: "" });
       setAuthModalOpen(false);
       setAccountPopoverOpen(false);
       setAuthNotice(createNotice(`已登录为 ${data?.user?.username || username}。`, "success"));
-      await loadRemoteSettings(true);
+      await loadRemoteSettings(true, nextAuth);
       await loadDocuments(true);
     } catch (error) {
       setAuthNotice(createNotice(`登录失败：${error.message}`, "error"));
@@ -494,7 +476,7 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
     setAuthModalOpen(false);
     setAccountPopoverOpen(false);
     setAuthNotice(createNotice("已成功退出登录。", "success"));
-    await loadRemoteSettings(true);
+    await loadRemoteSettings(true, EMPTY_AUTH);
     await loadDocuments(true);
   }
 
@@ -704,8 +686,7 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
           buildChatPayload({
             question: prompt,
             settings,
-            session: activeSession,
-            debugSettings
+            session: activeSession
           })
         )
       });
@@ -861,7 +842,7 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
   }
 
   function handleSaveLocalSettings() {
-    writeStoredJson(STORAGE_KEYS.settings, settings);
+    writeStoredJson(STORAGE_KEYS.settings, sanitizeSettingsForStorage(settings));
     setSettingsNotice(createNotice("本地设置已保存。", "success"));
   }
 
@@ -904,6 +885,8 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
           </div>
 
           <div className="toolbar-actions">
+            {adminEnabled ? (
+              <>
             <button
               className={`toolbar-button ${activeDrawer === "documents" ? "is-active" : ""}`}
               type="button"
@@ -918,6 +901,9 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
             >
               运行设置
             </button>
+
+              </>
+            ) : null}
 
             <div className="account-menu">
               {accountPopoverOpen ? (
@@ -1054,6 +1040,7 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
         onClose={closeDrawer}
       >
         <DocumentsSection
+          adminEnabled={adminEnabled}
           ragFiles={ragFiles}
           setRagFiles={setRagFiles}
           lightragFiles={lightragFiles}
@@ -1090,10 +1077,9 @@ export default function DashboardApp({ initialDrawer = null, startGraphOpen = fa
         onClose={closeDrawer}
       >
         <SettingsSection
+          adminEnabled={adminEnabled}
           settings={settings}
           updateSetting={updateSetting}
-          debugSettings={debugSettings}
-          updateDebugSetting={updateDebugSetting}
           settingsNotice={settingsNotice}
           apiStatusText={apiStatusText}
           auth={auth}

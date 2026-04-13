@@ -13,6 +13,7 @@ import {
 import { FeedbackBanner, FilePreviewList, StatusPill } from "./ui-kit";
 
 export default function DocumentsSection({
+  adminEnabled = false,
   ragFiles,
   setRagFiles,
   lightragFiles,
@@ -48,7 +49,12 @@ export default function DocumentsSection({
               <p className="eyebrow">RAG 流程</p>
               <h3>上传用于检索的文档</h3>
             </div>
-            <button className="button button-primary" type="button" onClick={() => onUpload("rag")}>
+            <button
+              className="button button-primary"
+              type="button"
+              onClick={() => onUpload("rag")}
+              disabled={!adminEnabled}
+            >
               开始上传
             </button>
           </div>
@@ -58,6 +64,7 @@ export default function DocumentsSection({
             <input
               type="file"
               multiple
+              disabled={!adminEnabled}
               onChange={(event) => setRagFiles(Array.from(event.target.files || []))}
             />
           </label>
@@ -71,7 +78,12 @@ export default function DocumentsSection({
               <p className="eyebrow">LightRAG 流程</p>
               <h3>上传用于图谱索引的文档</h3>
             </div>
-            <button className="button button-primary" type="button" onClick={() => onUpload("lightrag")}>
+            <button
+              className="button button-primary"
+              type="button"
+              onClick={() => onUpload("lightrag")}
+              disabled={!adminEnabled}
+            >
               开始上传
             </button>
           </div>
@@ -81,6 +93,7 @@ export default function DocumentsSection({
             <input
               type="file"
               multiple
+              disabled={!adminEnabled}
               onChange={(event) => setLightragFiles(Array.from(event.target.files || []))}
             />
           </label>
@@ -91,6 +104,12 @@ export default function DocumentsSection({
           />
         </article>
       </div>
+
+      {!adminEnabled ? (
+        <article className="panel-card">
+          <p className="eyebrow">Admin login required for uploads and document management.</p>
+        </article>
+      ) : null}
 
       <article className="panel-card">
         <div className="panel-row">
@@ -218,6 +237,7 @@ export default function DocumentsSection({
                           className="chip-button"
                           type="button"
                           onClick={() => onProcessDocument(document.id, "rag")}
+                          disabled={!adminEnabled}
                         >
                           RAG
                         </button>
@@ -225,6 +245,7 @@ export default function DocumentsSection({
                           className="chip-button"
                           type="button"
                           onClick={() => onProcessDocument(document.id, "lightrag")}
+                          disabled={!adminEnabled}
                         >
                           LightRAG
                         </button>
@@ -233,6 +254,7 @@ export default function DocumentsSection({
                             className="chip-button"
                             type="button"
                             onClick={() => onRetryDocument(document.id, document.latest_job.id)}
+                            disabled={!adminEnabled}
                           >
                             重试
                           </button>
@@ -244,6 +266,7 @@ export default function DocumentsSection({
                             className="chip-button"
                             type="button"
                             onClick={() => onCancelJob(document.latest_job.id)}
+                            disabled={!adminEnabled}
                           >
                             取消
                           </button>
@@ -252,6 +275,7 @@ export default function DocumentsSection({
                           className="chip-button danger"
                           type="button"
                           onClick={() => onDeleteDocument(document.id)}
+                          disabled={!adminEnabled}
                         >
                           删除
                         </button>

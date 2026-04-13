@@ -145,7 +145,6 @@ class DocumentService:
             name=document.name,
             original_filename=document.original_filename,
             file_type=document.file_type,
-            collection=document.collection,
             status=document.status,
             current_indexing_type=document.current_indexing_type,
             parser=document.parser,

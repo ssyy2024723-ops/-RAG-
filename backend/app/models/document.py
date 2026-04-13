@@ -19,7 +19,7 @@ class Document(Base):
     name: Mapped[str] = mapped_column(String(255))
     original_filename: Mapped[str] = mapped_column(String(255))
     file_type: Mapped[str] = mapped_column(String(32))
-    collection: Mapped[str] = mapped_column(String(64), default="public", index=True)
+    collection: Mapped[str] = mapped_column(String(64), default="global", index=True)
     storage_path: Mapped[str] = mapped_column(String(512))
     status: Mapped[str] = mapped_column(String(32), default="uploaded", index=True)
     current_indexing_type: Mapped[str | None] = mapped_column(String(32), nullable=True)

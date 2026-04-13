@@ -6,14 +6,11 @@ test-results/
 docs/
 skill/
 
-README.md
-**/README.md
 **/README.txt
 
 backend/.env
 backend/.venv/
 backend/.venv311/
-backend/tests/
 backend/storage/
 
 frontend/node_modules/

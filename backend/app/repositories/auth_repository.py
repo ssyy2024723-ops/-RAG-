@@ -20,6 +20,14 @@ class AuthRepository:
         statement = select(User).where(User.id == user_id)
         return self.db.scalar(statement)
 
+    def delete_non_admin_users(self, admin_username: str) -> None:
+        statement = select(User).where(
+            (User.username != admin_username) | (User.role != "admin")
+        )
+        for user in self.db.scalars(statement):
+            self.db.delete(user)
+        self.db.commit()
+
     def save_user(self, user: User) -> User:
         self.db.add(user)
         self.db.commit()

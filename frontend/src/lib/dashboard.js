@@ -2,9 +2,7 @@
 
 export const STORAGE_KEYS = {
   settings: "ekg-react-settings",
-  auth: "ekg-react-auth",
-  sessions: "ekg-react-sessions",
-  debug: "ekg-react-debug"
+  sessions: "ekg-react-sessions"
 };
 
 export const DEFAULT_SETTINGS = {
@@ -38,17 +36,13 @@ export const DEFAULT_SETTINGS = {
   graphFocusDepth: 1
 };
 
-export const DEFAULT_DEBUG = {
-  enabled: false,
-  llmApiUrl: "",
-  llmApiKey: ""
-};
-
 export const EMPTY_AUTH = {
   accessToken: "",
   expiresAt: "",
   user: null
 };
+
+const SENSITIVE_LOCAL_SETTING_FIELDS = ["llmApiKey", "embeddingApiKey", "rerankApiKey"];
 
 export const NAV_ITEMS = [
   { id: "workspace", href: "/", label: "工作台", kicker: "问答与图谱联动" },
@@ -131,8 +125,7 @@ const INDEXING_MODE_LABELS = {
 };
 
 const ROLE_LABELS = {
-  admin: "管理员",
-  member: "成员"
+  admin: "Admin"
 };
 
 export const STATUS_TONES = {
@@ -282,14 +275,6 @@ export function normalizeSettings(value = {}) {
   };
 }
 
-export function normalizeDebugSettings(value = {}) {
-  return {
-    enabled: normalizeBoolean(value.enabled, DEFAULT_DEBUG.enabled),
-    llmApiUrl: normalizeText(value.llmApiUrl || value.llm_api_url),
-    llmApiKey: normalizeText(value.llmApiKey || value.llm_api_key)
-  };
-}
-
 export function normalizeAuthState(value = {}) {
   const accessToken = normalizeText(value.accessToken || value.access_token);
   const expiresAt = normalizeText(value.expiresAt || value.expires_at);
@@ -298,11 +283,19 @@ export function normalizeAuthState(value = {}) {
       ? {
           id: normalizeText(value.user.id),
           username: normalizeText(value.user.username),
-          role: normalizeText(value.user.role || "member") || "member"
+          role: normalizeText(value.user.role || "admin") || "admin"
         }
       : null;
 
   return { accessToken, expiresAt, user };
+}
+
+export function sanitizeSettingsForStorage(value = {}) {
+  const sanitized = { ...normalizeSettings(value) };
+  for (const field of SENSITIVE_LOCAL_SETTING_FIELDS) {
+    sanitized[field] = "";
+  }
+  return sanitized;
 }
 
 function normalizeMessage(value) {
@@ -367,6 +360,11 @@ export function readStoredJson(key, fallback) {
 export function writeStoredJson(key, value) {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(key, JSON.stringify(value));
+}
+
+export function removeStoredJson(key) {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(key);
 }
 
 export function formatDateTime(value) {
@@ -468,11 +466,13 @@ function normalizeJob(job) {
 
 export function normalizeDocument(document) {
   if (!document || typeof document !== "object") return null;
+  const { collection: legacyCollection, ...rest } = document;
+  void legacyCollection;
   const latestJob = normalizeJob(document.latest_job || document.latestJob);
   const status = normalizeStatus(document.status || latestJob?.status || "uploaded");
 
   return {
-    ...document,
+    ...rest,
     id: normalizeText(document.id),
     name:
       normalizeText(document.name) ||
@@ -480,7 +480,6 @@ export function normalizeDocument(document) {
       "未命名文档",
     original_filename: normalizeText(document.original_filename),
     file_type: normalizeText(document.file_type || document.fileType) || "file",
-    collection: normalizeText(document.collection) || "public",
     status,
     current_indexing_type: normalizeText(
       document.current_indexing_type || document.currentIndexingType
@@ -663,8 +662,8 @@ export function buildRemoteSettingsPayload(settings) {
   };
 }
 
-export function buildChatPayload({ question, settings, session, debugSettings }) {
-  const payload = {
+export function buildChatPayload({ question, settings, session }) {
+  return {
     question,
     session_id: session?.id || null,
     parser: settings.parser,
@@ -680,16 +679,8 @@ export function buildChatPayload({ question, settings, session, debugSettings })
     lightrag_query_mode: settings.lightragQueryMode,
     graph_node_limit: settings.graphNodeLimit,
     graph_focus_depth: settings.graphFocusDepth,
-    selected_documents: session?.selectedDocumentIds || [],
-    collection: "public"
+    selected_documents: session?.selectedDocumentIds || []
   };
-
-  if (debugSettings?.enabled && debugSettings?.llmApiUrl && debugSettings?.llmApiKey) {
-    payload.llm_api_url = debugSettings.llmApiUrl;
-    payload.llm_api_key = debugSettings.llmApiKey;
-  }
-
-  return payload;
 }
 
 export function downloadJson(filename, data) {
@@ -708,9 +699,9 @@ export function downloadJson(filename, data) {
 }
 
 export function summarizeRole(auth) {
-  if (!isAuthenticated(auth)) return "未登录";
+  if (!isAuthenticated(auth)) return "Guest";
   if (auth.user?.role === "admin") return ROLE_LABELS.admin;
-  return ROLE_LABELS[auth.user?.role] || auth.user?.role || ROLE_LABELS.member;
+  return ROLE_LABELS[auth.user?.role] || auth.user?.role || "Guest";
 }
 
 export function formatGraphType(type) {

@@ -26,7 +26,6 @@ class ChatRequest(BaseModel):
     rerank_model: str | None = None
     indexing_type: str | None = None
     selected_documents: list[str] = Field(default_factory=list)
-    collection: str = "public"
     retrieval_mode: str | None = None
     lightrag_query_mode: str | None = None
     graph_node_limit: int | None = Field(default=None, ge=4, le=40)

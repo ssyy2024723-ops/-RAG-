@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import logging
 from queue import Empty, Queue
 from threading import Event, Lock, Thread
 
 from app.core.database import SessionLocal
 from app.services.processing_service import ProcessingService
+
+
+logger = logging.getLogger(__name__)
 
 
 class ProcessingWorker:
@@ -58,8 +62,20 @@ class ProcessingWorker:
                 with SessionLocal() as db:
                     try:
                         ProcessingService(db).run_job(job_id)
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        db.rollback()
+                        logger.exception("Processing worker crashed while running job %s.", job_id)
+                        with SessionLocal() as recovery_db:
+                            try:
+                                ProcessingService(recovery_db).mark_worker_error(
+                                    job_id,
+                                    f"Unexpected worker error: {exc}",
+                                )
+                            except Exception:
+                                logger.exception(
+                                    "Processing worker could not persist failure state for job %s.",
+                                    job_id,
+                                )
             finally:
                 if job_id:
                     with self._lock:

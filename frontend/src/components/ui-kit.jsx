@@ -91,10 +91,10 @@ export function FieldBlock({ label, children, hint = "" }) {
   );
 }
 
-export function CheckBlock({ label, checked, onChange, hint = "" }) {
+export function CheckBlock({ label, checked, onChange, hint = "", disabled = false }) {
   return (
     <label className="check-block">
-      <input type="checkbox" checked={checked} onChange={onChange} />
+      <input type="checkbox" checked={checked} onChange={onChange} disabled={disabled} />
       <span>{label}</span>
       {hint ? <small>{hint}</small> : null}
     </label>
