@@ -31,7 +31,13 @@ export default function DocumentsSection({
   onProcessDocument,
   onRetryDocument,
   onCancelJob,
-  onDeleteDocument
+  onDeleteDocument,
+  selectionEnabled = false,
+  selectedDocumentIds = [],
+  selectionSessionTitle = "当前会话",
+  onToggleSelectDocument,
+  onSelectVisibleReady,
+  onClearSelectedDocuments
 }) {
   return (
     <section className="page-stack">
@@ -125,6 +131,23 @@ export default function DocumentsSection({
           </div>
         </div>
 
+        {selectionEnabled ? (
+          <div className="selection-toolbar">
+            <div className="selection-summary">
+              <strong>{selectionSessionTitle}</strong>
+              <span>已选择 {selectedDocumentIds.length} 个就绪文档</span>
+            </div>
+            <div className="action-row">
+              <button className="button button-secondary" type="button" onClick={onSelectVisibleReady}>
+                选择当前可用结果
+              </button>
+              <button className="button button-secondary" type="button" onClick={onClearSelectedDocuments}>
+                清空已选
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         <FeedbackBanner notice={documentNotice} />
 
         {documentsError ? (
@@ -134,6 +157,7 @@ export default function DocumentsSection({
             <table className="data-table">
               <thead>
                 <tr>
+                  {selectionEnabled ? <th>会话</th> : null}
                   <th>文档</th>
                   <th>状态</th>
                   <th>模式</th>
@@ -144,8 +168,22 @@ export default function DocumentsSection({
               </thead>
 
               <tbody>
-                {filteredDocuments.map((document) => (
+                {filteredDocuments.map((document) => {
+                  const ready = getDocumentStatus(document) === "ready";
+                  const checked = selectedDocumentIds.includes(document.id);
+
+                  return (
                   <tr key={document.id}>
+                    {selectionEnabled ? (
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={!ready}
+                          onChange={() => onToggleSelectDocument?.(document.id)}
+                        />
+                      </td>
+                    ) : null}
                     <td>
                       <div className="table-main">
                         <strong>{document.name}</strong>
@@ -191,11 +229,11 @@ export default function DocumentsSection({
                           LightRAG
                         </button>
                         {document.latest_job?.status === "failed" && document.latest_job?.id ? (
-                        <button
-                          className="chip-button"
-                          type="button"
-                          onClick={() => onRetryDocument(document.id, document.latest_job.id)}
-                        >
+                          <button
+                            className="chip-button"
+                            type="button"
+                            onClick={() => onRetryDocument(document.id, document.latest_job.id)}
+                          >
                             重试
                           </button>
                         ) : null}
@@ -220,7 +258,7 @@ export default function DocumentsSection({
                       </div>
                     </td>
                   </tr>
-                ))}
+                )})}
               </tbody>
             </table>
           </div>

@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { startTransition, useDeferredValue, useEffect, useState } from "react";
 import DocumentsSection from "./documents-section";
 import SettingsSection from "./settings-section";
 import WorkspaceSection from "./workspace-section";
-import { FeedbackBanner, MetricCard, ModalShell, StatusPill } from "./ui-kit";
+import { DrawerShell, FeedbackBanner, ModalShell, StatusPill } from "./ui-kit";
 import {
   buildChatPayload,
   buildRemoteSettingsPayload,
@@ -20,13 +19,8 @@ import {
   filterDocuments,
   formatDateTime,
   formatIndexingMode,
-  formatRetrievalMode,
-  formatShortDate,
   getDocumentStatus,
-  getStatusLabel,
-  getStatusTone,
   isAdmin,
-  NAV_ITEMS,
   normalizeAuthState,
   normalizeDebugSettings,
   normalizeGraphData,
@@ -36,9 +30,7 @@ import {
   optionalAuthHeaders,
   parseJsonResponse,
   readStoredJson,
-  SECTION_COPY,
   STORAGE_KEYS,
-  STATUS_FILTER_OPTIONS,
   summarizeRole,
   writeStoredJson,
   sortDocuments,
@@ -53,9 +45,8 @@ const BOOTSTRAP_SESSION = {
   messages: []
 };
 
-export default function DashboardApp({ initialSection = "workspace", startGraphOpen = false }) {
+export default function DashboardApp({ initialDrawer = null, startGraphOpen = false }) {
   const [booted, setBooted] = useState(false);
-  const [currentSection, setCurrentSection] = useState(initialSection);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [auth, setAuth] = useState(EMPTY_AUTH);
   const [debugSettings, setDebugSettings] = useState(DEFAULT_DEBUG);
@@ -64,6 +55,8 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [accountPopoverOpen, setAccountPopoverOpen] = useState(false);
+  const [activeDrawer, setActiveDrawer] = useState(initialDrawer || "");
+  const [mobilePanel, setMobilePanel] = useState("");
   const [authForm, setAuthForm] = useState({ username: "", password: "" });
   const [authBusy, setAuthBusy] = useState(false);
   const [authNotice, setAuthNotice] = useState(
@@ -79,6 +72,8 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
   );
   const [librarySearch, setLibrarySearch] = useState("");
   const [libraryStatusFilter, setLibraryStatusFilter] = useState("all");
+  const [workspaceDocSearch, setWorkspaceDocSearch] = useState("");
+  const [workspaceDocStatusFilter, setWorkspaceDocStatusFilter] = useState("all");
   const [ragFiles, setRagFiles] = useState([]);
   const [lightragFiles, setLightragFiles] = useState([]);
 
@@ -88,7 +83,6 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
   const [question, setQuestion] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
 
-  const [graphOpen, setGraphOpen] = useState(startGraphOpen);
   const [graphBusy, setGraphBusy] = useState(false);
   const [graphNotice, setGraphNotice] = useState(
     createNotice("需要实体上下文时，可为当前文档范围加载知识图谱。")
@@ -107,28 +101,22 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
     "加载远端设置后，可在这里查看当前后端快照。"
   );
 
-  const [docPickerOpen, setDocPickerOpen] = useState(false);
-  const [docPickerSearch, setDocPickerSearch] = useState("");
-  const [docPickerStatusFilter, setDocPickerStatusFilter] = useState("all");
   const [citationSource, setCitationSource] = useState(null);
 
   const deferredLibrarySearch = useDeferredValue(librarySearch);
-  const deferredDocPickerSearch = useDeferredValue(docPickerSearch);
+  const deferredWorkspaceDocSearch = useDeferredValue(workspaceDocSearch);
 
   const apiBase = normalizeText(settings.apiBase || DEFAULT_SETTINGS.apiBase).replace(/\/+$/, "");
-  const pageCopy = SECTION_COPY[currentSection] || SECTION_COPY.workspace;
-  const currentSectionMeta = NAV_ITEMS.find((item) => item.id === currentSection) || NAV_ITEMS[0];
   const activeSession = sessions.find((session) => session.id === activeSessionId) || sessions[0];
+  const selectedDocumentIds = activeSession?.selectedDocumentIds || [];
   const readyDocuments = documents.filter((document) => getDocumentStatus(document) === "ready");
-  const selectedDocuments = readyDocuments.filter((document) =>
-    activeSession?.selectedDocumentIds?.includes(document.id)
-  );
+  const selectedDocuments = readyDocuments.filter((document) => selectedDocumentIds.includes(document.id));
   const filteredDocuments = filterDocuments(documents, deferredLibrarySearch, libraryStatusFilter);
-  const filteredPickerDocuments = filterDocuments(
+  const workspaceQuickDocuments = filterDocuments(
     documents,
-    deferredDocPickerSearch,
-    docPickerStatusFilter
-  );
+    deferredWorkspaceDocSearch,
+    workspaceDocStatusFilter
+  ).slice(0, 8);
   const selectedGraphNode =
     graphData?.nodes?.find((node) => node.id === graphSelectedNodeId) || graphData?.nodes?.[0] || null;
   const selectedGraphEdges =
@@ -143,6 +131,8 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
   const accountExpiryText = auth.expiresAt
     ? `到期时间 ${formatDateTime(auth.expiresAt)}`
     : "当前没有有效登录会话。";
+  const currentModuleLabel =
+    activeDrawer === "documents" ? "文档库" : activeDrawer === "settings" ? "运行设置" : "统一工作台";
 
   useEffect(() => {
     const storedSettings = normalizeSettings(readStoredJson(STORAGE_KEYS.settings, DEFAULT_SETTINGS));
@@ -164,8 +154,8 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
   }, []);
 
   useEffect(() => {
-    startTransition(() => setCurrentSection(initialSection));
-  }, [initialSection]);
+    setActiveDrawer(initialDrawer || "");
+  }, [initialDrawer]);
 
   useEffect(() => {
     if (!booted) return;
@@ -292,6 +282,80 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
     setAuthNotice(createNotice(`${actionLabel}需要管理员账户。`, "warning"));
     setAuthModalOpen(true);
     return false;
+  }
+
+  function openDrawer(drawer) {
+    setAccountPopoverOpen(false);
+    setMobilePanel("");
+    setActiveDrawer((current) => (current === drawer ? "" : drawer));
+  }
+
+  function closeDrawer() {
+    setActiveDrawer("");
+  }
+
+  function openMobilePanel(panel) {
+    setAccountPopoverOpen(false);
+    setMobilePanel(panel);
+  }
+
+  function closeMobilePanel() {
+    setMobilePanel("");
+  }
+
+  function handleCreateSession() {
+    const next = createSession(sessions.length + 1);
+    startTransition(() => {
+      setSessions((current) => [next, ...current]);
+      setActiveSessionId(next.id);
+    });
+    setWorkspaceNotice(createNotice("已创建新的空白会话。", "success"));
+  }
+
+  function handleSelectSession(sessionId) {
+    setActiveSessionId(sessionId);
+  }
+
+  function handleToggleSessionDocument(documentId) {
+    const document = documents.find((item) => item.id === documentId);
+    if (!document) return;
+
+    if (getDocumentStatus(document) !== "ready") {
+      setWorkspaceNotice(createNotice("只有已就绪文档才能加入当前会话。", "warning"));
+      return;
+    }
+
+    updateActiveSession((session) => ({
+      ...session,
+      selectedDocumentIds: session.selectedDocumentIds.includes(documentId)
+        ? session.selectedDocumentIds.filter((id) => id !== documentId)
+        : [...session.selectedDocumentIds, documentId]
+    }));
+  }
+
+  function handleSelectVisibleReadyDocuments() {
+    const readyIds = filteredDocuments
+      .filter((document) => getDocumentStatus(document) === "ready")
+      .map((document) => document.id);
+
+    if (!readyIds.length) {
+      setWorkspaceNotice(createNotice("当前筛选结果中没有可直接选择的已就绪文档。", "warning"));
+      return;
+    }
+
+    updateActiveSession((session) => ({
+      ...session,
+      selectedDocumentIds: Array.from(new Set([...session.selectedDocumentIds, ...readyIds]))
+    }));
+    setWorkspaceNotice(createNotice(`已加入 ${readyIds.length} 个文档到当前会话。`, "success"));
+  }
+
+  function handleClearSelectedDocuments() {
+    updateActiveSession((session) => ({
+      ...session,
+      selectedDocumentIds: []
+    }));
+    setWorkspaceNotice(createNotice("当前会话的文档选择已清空。", "success"));
   }
 
   async function initializeDashboard() {
@@ -670,7 +734,6 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
           documentId: nextGraph.document_id || normalizeText(data?.focus_document_id),
           focusEntityId: nextGraph.focus_entity_id || normalizeText(data?.focus_entity_id)
         });
-        setGraphOpen(true);
         setGraphNotice(createNotice("图谱上下文已根据问答结果更新。", "success"));
       } else {
         await loadGraph({
@@ -695,7 +758,6 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
 
   async function loadGraph(context = {}) {
     setGraphBusy(true);
-    setGraphOpen(true);
     setGraphNotice(createNotice("正在加载图谱..."));
 
     try {
@@ -832,47 +894,30 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
     <div className="dashboard-app">
       <div className="dashboard-shell">
         <header className="dashboard-topbar">
-          <div className="topbar-brand">
+          <div className="toolbar-brand">
             <div className="brand-mark">EKG</div>
             <div>
               <p className="eyebrow">企业级知识图谱</p>
-              <h1 className="brand-title">知识中枢控制台</h1>
-              <p className="brand-copy">文档处理、检索问答与图谱查看统一在一个界面完成。</p>
+              <h1 className="toolbar-title">统一工作台</h1>
+              <p className="toolbar-subtitle">当前模块：{currentModuleLabel}</p>
             </div>
           </div>
 
-          <nav className="topbar-nav" aria-label="主导航">
-            {NAV_ITEMS.map((item) => (
-              <Link
-                key={item.id}
-                href={item.href}
-                className={`nav-link ${currentSection === item.id ? "is-active" : ""}`}
-                onClick={() =>
-                  startTransition(() => {
-                    setCurrentSection(item.id);
-                    setAccountPopoverOpen(false);
-                  })
-                }
-              >
-                <span className="nav-copy">
-                  <strong>{item.label}</strong>
-                  <small>{item.kicker}</small>
-                </span>
-              </Link>
-            ))}
-          </nav>
-
-          <div className="topbar-tools">
-            <div className="topbar-mini-metrics">
-              <div className="topbar-stat">
-                <span>就绪文档</span>
-                <strong>{readyDocuments.length}</strong>
-              </div>
-              <div className="topbar-stat">
-                <span>检索模式</span>
-                <strong>{formatRetrievalMode(settings.retrievalMode)}</strong>
-              </div>
-            </div>
+          <div className="toolbar-actions">
+            <button
+              className={`toolbar-button ${activeDrawer === "documents" ? "is-active" : ""}`}
+              type="button"
+              onClick={() => openDrawer("documents")}
+            >
+              文档库
+            </button>
+            <button
+              className={`toolbar-button ${activeDrawer === "settings" ? "is-active" : ""}`}
+              type="button"
+              onClick={() => openDrawer("settings")}
+            >
+              运行设置
+            </button>
 
             <div className="account-menu">
               {accountPopoverOpen ? (
@@ -943,150 +988,122 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
         </header>
 
         <main className="dashboard-main">
-          <section className="overview-grid">
-            <header className="hero-panel">
-              <div>
-                <p className="eyebrow">{currentSectionMeta.kicker}</p>
-                <h2>{pageCopy.title}</h2>
-                <p className="hero-summary">{pageCopy.summary}</p>
-              </div>
-
-              <div className="hero-metrics">
-                <MetricCard label="当前权限" value={summarizeRole(auth)} />
-                <MetricCard label="已选文档" value={String(selectedDocuments.length)} />
-                <MetricCard label="消息数" value={String(activeSession?.messages?.length || 0)} />
-              </div>
-            </header>
-
-            <section className="panel-card session-panel">
-              <div className="panel-row">
-                <div>
-                  <p className="eyebrow">会话</p>
-                  <h3>聊天会话</h3>
-                </div>
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  onClick={() => {
-                    const next = createSession(sessions.length + 1);
-                    startTransition(() => {
-                      setSessions((current) => [next, ...current]);
-                      setActiveSessionId(next.id);
-                    });
-                    setWorkspaceNotice(createNotice("已创建新的空白会话。", "success"));
-                  }}
-                >
-                  新建会话
-                </button>
-              </div>
-
-              <div className="session-list">
-                {sessions.map((session) => (
-                  <button
-                    key={session.id}
-                    type="button"
-                    className={`session-card ${session.id === activeSession?.id ? "is-active" : ""}`}
-                    onClick={() => setActiveSessionId(session.id)}
-                  >
-                    <strong>{session.title}</strong>
-                    <span>{session.messages.length} 条消息</span>
-                    <small>{formatShortDate(session.createdAt)}</small>
-                  </button>
-                ))}
-              </div>
-            </section>
-          </section>
-
-          <div className="section-scroller">
-            {currentSection === "workspace" ? (
-              <WorkspaceSection
-                activeSession={activeSession}
-                selectedDocuments={selectedDocuments}
-                workspaceNotice={workspaceNotice}
-                onOpenDocPicker={() => setDocPickerOpen(true)}
-                onRefreshDocuments={() => loadDocuments(false)}
-                onClearSession={() =>
-                  updateActiveSession((session) => ({
-                    ...session,
-                    messages: []
-                  }))
-                }
-                question={question}
-                setQuestion={setQuestion}
-                chatBusy={chatBusy}
-                onSubmitChat={handleSubmitChat}
-                graphOpen={graphOpen}
-                onToggleGraph={() => setGraphOpen((value) => !value)}
-                onLoadGraph={() => loadGraph({})}
-                onExportGraph={() =>
-                  graphData?.nodes?.length || graphData?.edges?.length
-                    ? downloadJson("knowledge-graph.json", graphData)
-                    : setGraphNotice(createNotice("请先加载图谱再导出。", "warning"))
-                }
-                graphSearch={graphSearch}
-                setGraphSearch={setGraphSearch}
-                onSearchGraph={handleSearchGraph}
-                graphBusy={graphBusy}
-                graphNotice={graphNotice}
-                graphData={graphData}
-                graphSelectedNodeId={graphSelectedNodeId}
-                onSelectGraphNode={setGraphSelectedNodeId}
-                selectedGraphNode={selectedGraphNode}
-                selectedGraphEdges={selectedGraphEdges}
-                graphSearchResults={graphSearchResults}
-                onOpenSource={setCitationSource}
-                onOpenSearchResult={(item) =>
-                  loadGraph({
-                    documentId: item.document_id,
-                    focusEntityId: item.id
-                  })
-                }
-              />
-            ) : null}
-
-            {currentSection === "documents" ? (
-              <DocumentsSection
-                ragFiles={ragFiles}
-                setRagFiles={setRagFiles}
-                lightragFiles={lightragFiles}
-                setLightragFiles={setLightragFiles}
-                onUpload={handleUpload}
-                librarySearch={librarySearch}
-                setLibrarySearch={setLibrarySearch}
-                libraryStatusFilter={libraryStatusFilter}
-                setLibraryStatusFilter={setLibraryStatusFilter}
-                onRefreshDocuments={() => loadDocuments(false)}
-                documentsBusy={documentsBusy}
-                documentNotice={documentNotice}
-                documentsError={documentsError}
-                documentsLoaded={documentsLoaded}
-                filteredDocuments={filteredDocuments}
-                onProcessDocument={handleProcessDocument}
-                onRetryDocument={handleRetryDocument}
-                onCancelJob={handleCancelJob}
-                onDeleteDocument={handleDeleteDocument}
-              />
-            ) : null}
-
-            {currentSection === "settings" ? (
-              <SettingsSection
-                settings={settings}
-                updateSetting={updateSetting}
-                debugSettings={debugSettings}
-                updateDebugSetting={updateDebugSetting}
-                settingsNotice={settingsNotice}
-                apiStatusText={apiStatusText}
-                auth={auth}
-                onPingApi={handlePingApi}
-                onLoadRemoteSettings={() => loadRemoteSettings(false)}
-                onSaveLocalSettings={handleSaveLocalSettings}
-                onSyncRemoteSettings={handleSyncRemoteSettings}
-                remoteSettingsPreview={remoteSettingsPreview}
-              />
-            ) : null}
-          </div>
+          <WorkspaceSection
+            sessions={sessions}
+            activeSessionId={activeSessionId}
+            onSelectSession={handleSelectSession}
+            onCreateSession={handleCreateSession}
+            activeSession={activeSession}
+            selectedDocuments={selectedDocuments}
+            workspaceNotice={workspaceNotice}
+            onClearSession={() =>
+              updateActiveSession((session) => ({
+                ...session,
+                messages: []
+              }))
+            }
+            quickDocuments={workspaceQuickDocuments}
+            quickDocumentSearch={workspaceDocSearch}
+            setQuickDocumentSearch={setWorkspaceDocSearch}
+            quickDocumentStatusFilter={workspaceDocStatusFilter}
+            setQuickDocumentStatusFilter={setWorkspaceDocStatusFilter}
+            onToggleSessionDocument={handleToggleSessionDocument}
+            onOpenDocumentsDrawer={() => openDrawer("documents")}
+            onRefreshDocuments={() => loadDocuments(false)}
+            documentsBusy={documentsBusy}
+            question={question}
+            setQuestion={setQuestion}
+            chatBusy={chatBusy}
+            onSubmitChat={handleSubmitChat}
+            graphBusy={graphBusy}
+            graphNotice={graphNotice}
+            onLoadGraph={() => loadGraph({})}
+            onExportGraph={() =>
+              graphData?.nodes?.length || graphData?.edges?.length
+                ? downloadJson("knowledge-graph.json", graphData)
+                : setGraphNotice(createNotice("请先加载图谱再导出。", "warning"))
+            }
+            graphSearch={graphSearch}
+            setGraphSearch={setGraphSearch}
+            onSearchGraph={handleSearchGraph}
+            graphData={graphData}
+            graphSelectedNodeId={graphSelectedNodeId}
+            onSelectGraphNode={setGraphSelectedNodeId}
+            selectedGraphNode={selectedGraphNode}
+            selectedGraphEdges={selectedGraphEdges}
+            graphSearchResults={graphSearchResults}
+            onOpenSource={setCitationSource}
+            onOpenSearchResult={(item) =>
+              loadGraph({
+                documentId: item.document_id,
+                focusEntityId: item.id
+              })
+            }
+            mobilePanel={mobilePanel}
+            onOpenMobilePanel={openMobilePanel}
+            onCloseMobilePanel={closeMobilePanel}
+          />
         </main>
       </div>
+
+      <DrawerShell
+        open={activeDrawer === "documents"}
+        title="文档库"
+        side="left"
+        width="wide"
+        onClose={closeDrawer}
+      >
+        <DocumentsSection
+          ragFiles={ragFiles}
+          setRagFiles={setRagFiles}
+          lightragFiles={lightragFiles}
+          setLightragFiles={setLightragFiles}
+          onUpload={handleUpload}
+          librarySearch={librarySearch}
+          setLibrarySearch={setLibrarySearch}
+          libraryStatusFilter={libraryStatusFilter}
+          setLibraryStatusFilter={setLibraryStatusFilter}
+          onRefreshDocuments={() => loadDocuments(false)}
+          documentsBusy={documentsBusy}
+          documentNotice={documentNotice}
+          documentsError={documentsError}
+          documentsLoaded={documentsLoaded}
+          filteredDocuments={filteredDocuments}
+          onProcessDocument={handleProcessDocument}
+          onRetryDocument={handleRetryDocument}
+          onCancelJob={handleCancelJob}
+          onDeleteDocument={handleDeleteDocument}
+          selectionEnabled
+          selectedDocumentIds={selectedDocumentIds}
+          selectionSessionTitle={activeSession?.title || "当前会话"}
+          onToggleSelectDocument={handleToggleSessionDocument}
+          onSelectVisibleReady={handleSelectVisibleReadyDocuments}
+          onClearSelectedDocuments={handleClearSelectedDocuments}
+        />
+      </DrawerShell>
+
+      <DrawerShell
+        open={activeDrawer === "settings"}
+        title="运行设置"
+        side="right"
+        width="medium"
+        onClose={closeDrawer}
+      >
+        <SettingsSection
+          settings={settings}
+          updateSetting={updateSetting}
+          debugSettings={debugSettings}
+          updateDebugSetting={updateDebugSetting}
+          settingsNotice={settingsNotice}
+          apiStatusText={apiStatusText}
+          auth={auth}
+          onPingApi={handlePingApi}
+          onLoadRemoteSettings={() => loadRemoteSettings(false)}
+          onSaveLocalSettings={handleSaveLocalSettings}
+          onSyncRemoteSettings={handleSyncRemoteSettings}
+          remoteSettingsPreview={remoteSettingsPreview}
+        />
+      </DrawerShell>
 
       <ModalShell open={authModalOpen} title="账户登录" onClose={() => setAuthModalOpen(false)}>
         <form className="modal-form" onSubmit={handleLoginSubmit}>
@@ -1125,100 +1142,6 @@ export default function DashboardApp({ initialSection = "workspace", startGraphO
             </button>
           </div>
         </form>
-      </ModalShell>
-
-      <ModalShell open={docPickerOpen} title="选择会话文档" onClose={() => setDocPickerOpen(false)} wide>
-        <div className="modal-toolbar">
-          <input
-            type="text"
-            value={docPickerSearch}
-            onChange={(event) => setDocPickerSearch(event.target.value)}
-            placeholder="按名称、文件类型、解析器或模式搜索文档"
-          />
-
-          <select value={docPickerStatusFilter} onChange={(event) => setDocPickerStatusFilter(event.target.value)}>
-            {STATUS_FILTER_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-
-          <div className="action-row">
-            <button
-              className="button button-secondary"
-              type="button"
-              onClick={() =>
-                updateActiveSession((session) => ({
-                  ...session,
-                  selectedDocumentIds: Array.from(
-                    new Set([
-                      ...session.selectedDocumentIds,
-                      ...filteredPickerDocuments
-                        .filter((document) => getDocumentStatus(document) === "ready")
-                        .map((document) => document.id)
-                    ])
-                  )
-                }))
-              }
-            >
-              选择可用项
-            </button>
-
-            <button
-              className="button button-secondary"
-              type="button"
-              onClick={() =>
-                updateActiveSession((session) => ({
-                  ...session,
-                  selectedDocumentIds: []
-                }))
-              }
-            >
-              清空
-            </button>
-          </div>
-        </div>
-
-        <div className="picker-list">
-          {filteredPickerDocuments.length ? (
-            filteredPickerDocuments.map((document) => {
-              const ready = getDocumentStatus(document) === "ready";
-              const checked = activeSession?.selectedDocumentIds?.includes(document.id);
-
-              return (
-                <label key={document.id} className={`picker-item ${ready ? "" : "is-disabled"}`}>
-                  <input
-                    type="checkbox"
-                    checked={!!checked}
-                    disabled={!ready}
-                    onChange={() =>
-                      updateActiveSession((session) => ({
-                        ...session,
-                        selectedDocumentIds: checked
-                          ? session.selectedDocumentIds.filter((id) => id !== document.id)
-                          : [...session.selectedDocumentIds, document.id]
-                      }))
-                    }
-                  />
-
-                  <div>
-                    <strong>{document.name}</strong>
-                    <span>
-                      {document.file_type.toUpperCase()}，解析器 {document.parser}
-                    </span>
-                  </div>
-
-                  <StatusPill tone={getStatusTone(getDocumentStatus(document))}>
-                    {getStatusLabel(getDocumentStatus(document))}
-                  </StatusPill>
-                </label>
-              );
-            })
-          ) : (
-            <div className="empty-block">没有文档符合当前筛选条件。</div>
-          )}
-        </div>
       </ModalShell>
 
       <ModalShell open={!!citationSource} title="来源引用" onClose={() => setCitationSource(null)}>

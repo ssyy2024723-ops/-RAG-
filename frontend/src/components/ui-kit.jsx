@@ -124,3 +124,32 @@ export function ModalShell({ open, title, onClose, children, wide = false }) {
     </div>
   );
 }
+
+export function DrawerShell({
+  open,
+  title,
+  onClose,
+  children,
+  side = "right",
+  width = "medium"
+}) {
+  if (!open) return null;
+
+  return (
+    <div className="drawer-shell">
+      <button className="drawer-backdrop" type="button" aria-label="关闭抽屉" onClick={onClose} />
+      <aside className={`drawer-panel is-${side} is-${width}`}>
+        <div className="drawer-header">
+          <div>
+            <p className="eyebrow">抽屉</p>
+            <h3>{title}</h3>
+          </div>
+          <button className="button button-secondary" type="button" onClick={onClose}>
+            关闭
+          </button>
+        </div>
+        <div className="drawer-body">{children}</div>
+      </aside>
+    </div>
+  );
+}
