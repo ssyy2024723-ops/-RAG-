@@ -1,0 +1,18 @@
+{
+  "name": "enterprise-knowledge-graph-frontend",
+  "version": "0.2.0",
+  "private": true,
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "scripts": {
+    "dev": "node scripts/run-next.cjs dev --webpack",
+    "build": "node scripts/run-next.cjs build --webpack",
+    "start": "node scripts/run-next.cjs start"
+  },
+  "dependencies": {
+    "next": "^16.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}
