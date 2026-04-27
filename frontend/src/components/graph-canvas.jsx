@@ -6,15 +6,15 @@ const VIEWBOX_WIDTH = 760;
 const VIEWBOX_HEIGHT = 430;
 
 const TYPE_PALETTE = {
-  person: { fill: "#ffffff", stroke: "#2368d8", label: "#10326f" },
-  people: { fill: "#ffffff", stroke: "#2368d8", label: "#10326f" },
-  organization: { fill: "#eef5ff", stroke: "#4e89ea", label: "#17448a" },
-  location: { fill: "#f5f9ff", stroke: "#7ba9ff", label: "#2d5a9f" },
-  event: { fill: "#eef7ff", stroke: "#5f9cff", label: "#184d95" },
-  time: { fill: "#f8fbff", stroke: "#91bcff", label: "#3b5d8f" },
-  concept: { fill: "#fdfefe", stroke: "#84a7de", label: "#36527c" },
-  entity: { fill: "#ffffff", stroke: "#5f8ed8", label: "#184077" },
-  query: { fill: "#eef4ff", stroke: "#1b6fff", label: "#0a3a84" }
+  person: { fill: "#18181B", stroke: "#3B82F6", label: "#60A5FA" },
+  people: { fill: "#18181B", stroke: "#3B82F6", label: "#60A5FA" },
+  organization: { fill: "#18181B", stroke: "#F59E0B", label: "#FBBF24" },
+  location: { fill: "#18181B", stroke: "#52525B", label: "#A1A1AA" },
+  event: { fill: "#18181B", stroke: "#3B82F6", label: "#60A5FA" },
+  time: { fill: "#18181B", stroke: "#52525B", label: "#A1A1AA" },
+  concept: { fill: "#18181B", stroke: "#F59E0B", label: "#FBBF24" },
+  entity: { fill: "#18181B", stroke: "#27272A", label: "#A1A1AA" },
+  query: { fill: "#18181B", stroke: "#F59E0B", label: "#FBBF24" }
 };
 
 function getPalette(type) {
@@ -101,13 +101,6 @@ export default function GraphCanvas({
   return (
     <div className="graph-canvas-shell">
       <svg className="graph-svg" viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`} role="img">
-        <defs>
-          <linearGradient id="graph-edge-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#5b9df5" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#90caf9" stopOpacity="0.65" />
-          </linearGradient>
-        </defs>
-
         {edges.map((edge, index) => {
           const source = positions.get(edge.source);
           const target = positions.get(edge.target);
@@ -124,7 +117,7 @@ export default function GraphCanvas({
             >
               <line x1={source.x} y1={source.y} x2={target.x} y2={target.y} />
               <g className="graph-edge-label">
-                <rect x={midX - 44} y={midY - 12} width="88" height="24" rx="12" />
+                <rect x={midX - 44} y={midY - 12} width="88" height="24" />
                 <text x={midX} y={midY + 4} textAnchor="middle">
                   {truncate(edge.display_label || edge.label || "关联", 12)}
                 </text>
@@ -155,7 +148,12 @@ export default function GraphCanvas({
               }}
               onClick={() => onNodeSelect?.(node.id)}
             >
-              <circle cx={position.x} cy={position.y} r={isFocus ? 38 : node.is_primary ? 31 : 27} />
+              <rect
+                x={position.x - (isFocus ? 38 : node.is_primary ? 31 : 27)}
+                y={position.y - (isFocus ? 38 : node.is_primary ? 31 : 27)}
+                width={isFocus ? 76 : node.is_primary ? 62 : 54}
+                height={isFocus ? 76 : node.is_primary ? 62 : 54}
+              />
               <text className="graph-node-title" x={position.x} y={position.y - 2} textAnchor="middle">
                 {truncate(node.label, isFocus ? 16 : 12)}
               </text>

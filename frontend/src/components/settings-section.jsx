@@ -6,7 +6,7 @@ import {
   RETRIEVAL_OPTIONS,
   summarizeRole
 } from "../lib/dashboard";
-import { CheckBlock, FeedbackBanner, FieldBlock, MetricCard } from "./ui-kit";
+import { CheckBlock, FeedbackBanner, FieldBlock } from "./ui-kit";
 
 export default function SettingsSection({
   adminEnabled,
@@ -25,13 +25,13 @@ export default function SettingsSection({
 
   return (
     <section className="page-stack">
-      <article className="panel-card">
-        <div className="panel-row">
+      <article className="settings-sync-block">
+        <header className="sync-header">
           <div>
-            <p className="eyebrow">Server Sync</p>
-            <h3>查看与同步后端运行设置</h3>
+            <p className="eyebrow">SYS // STATUS</p>
+            <h3>ADMIN SYNC PANEL</h3>
           </div>
-          <div className="action-row">
+          <div className="sync-actions">
             <button className="button button-secondary" type="button" onClick={onPingApi}>
               检查 API
             </button>
@@ -55,28 +55,42 @@ export default function SettingsSection({
               同步后端
             </button>
           </div>
+        </header>
+
+        <div className="sync-metrics">
+          <div className="sync-metric">
+            <span className="sync-metric-label">API 端点</span>
+            <span className="sync-metric-value">{settings.apiBase}</span>
+          </div>
+          <div className="sync-metric">
+            <span className="sync-metric-label">身份</span>
+            <span className="sync-metric-value">{summarizeRole(auth)}</span>
+          </div>
+          <div className="sync-metric">
+            <span className="sync-metric-label">连接</span>
+            <span className="sync-metric-value">{apiStatusText}</span>
+          </div>
         </div>
 
-        <FeedbackBanner notice={settingsNotice} />
+        <div className="sync-notice">
+          <FeedbackBanner notice={settingsNotice} />
+        </div>
+
         {settingsReadonly ? (
-          <p className="eyebrow">
-            Anonymous users can only view redacted server settings. Admin login is required to edit or sync them.
+          <p className="sync-readonly-banner">
+            ANONYMOUS — READ-ONLY. ADMIN LOGIN REQUIRED TO EDIT OR SYNC.
           </p>
         ) : null}
-
-        <div className="meta-grid">
-          <MetricCard label="后端 API" value={settings.apiBase} />
-          <MetricCard label="当前身份" value={summarizeRole(auth)} />
-          <MetricCard label="连接状态" value={apiStatusText} />
-        </div>
       </article>
 
-      <div className="split-grid settings-grid">
-        <article className="panel-card">
-          <p className="eyebrow">Model Settings</p>
-          <h3>模型连接与基础处理参数</h3>
+      <div className="split-grid">
+        <article className="settings-config-block">
+          <header className="settings-block-header">
+            <p className="eyebrow">CFG // MODEL</p>
+            <h3>MODEL CONFIGURATION</h3>
+          </header>
 
-          <div className="settings-fields">
+          <div className="settings-field-grid">
             <FieldBlock label="后端 API">
               <input
                 type="url"
@@ -186,11 +200,13 @@ export default function SettingsSection({
           </div>
         </article>
 
-        <article className="panel-card">
-          <p className="eyebrow">Retrieval Settings</p>
-          <h3>检索、图谱与处理任务参数</h3>
+        <article className="settings-config-block">
+          <header className="settings-block-header">
+            <p className="eyebrow">CFG // RETRIEVAL</p>
+            <h3>RETRIEVAL CONFIGURATION</h3>
+          </header>
 
-          <div className="settings-fields">
+          <div className="settings-field-grid">
             <FieldBlock label="检索文档数">
               <input
                 type="number"
@@ -366,19 +382,22 @@ export default function SettingsSection({
         </article>
       </div>
 
-      <div className="split-grid settings-grid">
-        <article className="panel-card">
-          <p className="eyebrow">Client Policy</p>
-          <h3>前端调试能力说明</h3>
-
-          <div className="settings-fields">
+      <div className="split-grid">
+        <article className="settings-config-block">
+          <header className="settings-block-header">
+            <p className="eyebrow">POL // CLIENT</p>
+            <h3>CLIENT POLICY</h3>
+          </header>
+          <div className="settings-block-body">
             <p className="eyebrow">Client-side debug overrides were removed. Use server-side settings instead.</p>
           </div>
         </article>
 
-        <article className="panel-card">
-          <p className="eyebrow">Server Snapshot</p>
-          <h3>当前后端返回结果</h3>
+        <article className="settings-config-block">
+          <header className="settings-block-header">
+            <p className="eyebrow">SNAP // SERVER</p>
+            <h3>SERVER SNAPSHOT</h3>
+          </header>
           <pre className="code-preview">{remoteSettingsPreview}</pre>
         </article>
       </div>

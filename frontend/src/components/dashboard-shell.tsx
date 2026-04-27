@@ -13,6 +13,7 @@ import {
   getDocumentStatus,
   summarizeRole,
 } from "../lib/dashboard";
+import styles from "../styles/dashboard.module.css";
 
 interface AppShellProps {
   initialDrawer?: string;
@@ -68,10 +69,10 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
 
   const currentModuleLabel =
     activeDrawer === "documents"
-      ? "文档库"
+      ? "DOCUMENTS"
       : activeDrawer === "settings"
-      ? "运行设置"
-      : "统一工作台";
+      ? "SETTINGS"
+      : "WORKSPACE";
 
   function openDrawer(drawer) {
     setAccountPopoverOpen(false);
@@ -103,72 +104,72 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
     <div className="dashboard-app">
       <div className="dashboard-shell">
         <header className="dashboard-topbar">
-          <div className="toolbar-brand">
-            <div className="brand-mark">EKG</div>
+          <div className={styles.toolbarBrand}>
+            <div className={styles.brandMark}>EKG</div>
             <div>
-              <p className="eyebrow">企业级知识图谱</p>
-              <h1 className="toolbar-title">统一工作台</h1>
-              <p className="toolbar-subtitle">当前模块：{currentModuleLabel}</p>
+              <p className={styles.eyebrow}>ENTERPRISE KNOWLEDGE GRAPH</p>
+              <h1 className={styles.toolbarTitle}>WORKSTATION</h1>
+              <p className={styles.toolbarSubtitle}>SYS_MODE: {currentModuleLabel}</p>
             </div>
           </div>
 
-          <div className="toolbar-actions">
+          <div className={styles.toolbarActions}>
             {adminEnabled ? (
               <>
                 <button
-                  className={`toolbar-button ${activeDrawer === "documents" ? "is-active" : ""}`}
+                  className={`${styles.toolbarButton} ${activeDrawer === "documents" ? styles.isActive : ""}`}
                   type="button"
                   onClick={() => openDrawer("documents")}
                 >
-                  文档库
+                  <span className={styles.btnDeco}>[</span> DOCUMENTS <span className={styles.btnDeco}>]</span>
                 </button>
                 <button
-                  className={`toolbar-button ${activeDrawer === "settings" ? "is-active" : ""}`}
+                  className={`${styles.toolbarButton} ${activeDrawer === "settings" ? styles.isActive : ""}`}
                   type="button"
                   onClick={() => openDrawer("settings")}
                 >
-                  运行设置
+                  <span className={styles.btnDeco}>[</span> SETTINGS <span className={styles.btnDeco}>]</span>
                 </button>
               </>
             ) : null}
 
-            <div className="account-menu">
+            <div className={styles.accountMenu}>
               {accountPopoverOpen ? (
                 <button
-                  className="account-backdrop"
+                  className={styles.accountBackdrop}
                   type="button"
-                  aria-label="关闭账户菜单"
+                  aria-label="Close Account Menu"
                   onClick={() => setAccountPopoverOpen(false)}
                 />
               ) : null}
 
               <button
-                className="account-trigger"
+                className={styles.accountTrigger}
                 type="button"
                 data-testid="account-trigger"
-                aria-label={accountPopoverOpen ? "关闭账户菜单" : "打开账户菜单"}
+                aria-label={accountPopoverOpen ? "Close Account Menu" : "Open Account Menu"}
                 onClick={() => setAccountPopoverOpen((current) => !current)}
               >
-                <span className="account-trigger-avatar">{accountInitial}</span>
-                <span className="account-trigger-copy">
+                <span className={styles.accountTriggerAvatar}>{accountInitial}</span>
+                <span className={styles.accountTriggerCopy}>
                   <strong>{accountName}</strong>
                   <small>{summarizeRole(auth)}</small>
                 </span>
               </button>
 
               {accountPopoverOpen ? (
-                <section className="account-popover">
-                  <div className="panel-row">
+                <section className={styles.accountPopover}>
+                  <div className={styles.panelRow}>
                     <div>
-                      <p className="eyebrow">账户</p>
-                      <h3>账户状态</h3>
+                      <p className={styles.eyebrow}>SYS_AUTH</p>
+                      <h3 className={styles.popoverTitle}>ACCOUNT INFO</h3>
                     </div>
                     <StatusPill tone={auth.accessToken ? "success" : "neutral"}>
                       {summarizeRole(auth)}
                     </StatusPill>
                   </div>
 
-                  <div className="account-card">
+                  <div className={styles.accountCard}>
                     <strong>{accountName}</strong>
                     <span>{summarizeRole(auth)}</span>
                     <small>{accountExpiryText}</small>
@@ -176,9 +177,9 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
 
                   <FeedbackBanner notice={authNotice} compact />
 
-                  <div className="action-row">
+                  <div className={styles.actionRow}>
                     <button
-                      className="button button-primary"
+                      className={styles.buttonPrimary}
                       type="button"
                       data-testid="login-button"
                       onClick={() => {
@@ -186,10 +187,10 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
                         setAuthModalOpen(true);
                       }}
                     >
-                      {auth.accessToken ? "切换账户" : "登录"}
+                      {auth.accessToken ? "SWITCH USER" : "LOGIN"}
                     </button>
                     <button
-                      className="button button-secondary"
+                      className={styles.buttonSecondary}
                       type="button"
                       onClick={() =>
                         handleLogout(async () => {
@@ -199,7 +200,7 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
                       }
                       disabled={!auth.accessToken}
                     >
-                      退出登录
+                      LOGOUT
                     </button>
                   </div>
                 </section>

@@ -1,0 +1,132 @@
+# =============================================================================
+# Docker Compose - 完整应用编排
+# 包含服务: 前端 (Next.js)、后端 (FastAPI)、数据库 (PostgreSQL)
+# 使用方式:
+#   开发环境: docker compose up -d
+#   生产环境: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# =============================================================================
+
+services:
+  # =========================================================
+  # PostgreSQL 数据库
+  # =========================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: enterprise-kg-postgres
+    restart: unless-stopped
+    # 环境变量 - 生产环境应通过 .env 文件或 Docker Secrets 覆盖
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-enterprise_kg}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # 持久化数据库数据
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-enterprise_kg}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - app-network
+
+  # =========================================================
+  # 后端服务 (FastAPI)
+  # =========================================================
+  backend:
+    # 开发环境使用本地构建，生产环境使用预构建镜像
+    build:
+      context: ./backend
+      target: ${BACKEND_TARGET:-production}
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_BASE:-enterprise-kg}-backend:${IMAGE_TAG:-latest}
+    container_name: enterprise-kg-backend
+    restart: unless-stopped
+    # 依赖 PostgreSQL 就绪后再启动
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # 环境变量 - 通过 .env 文件注入
+    environment:
+      # 数据库连接（使用 Docker 内部网络）
+      EKG_DATABASE_URL: ${EKG_DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-enterprise_kg}}
+      # CORS 允许前端容器访问
+      EKG_CORS_ORIGINS: ${EKG_CORS_ORIGINS:-http://localhost:3000,http://frontend:3000}
+      # API 配置
+      EKG_API_PREFIX: ${EKG_API_PREFIX:-/api/v1}
+      EKG_STORAGE_ROOT: ${EKG_STORAGE_ROOT:-/app/storage}
+      # LLM 配置 - 通过 GitHub Secrets 或 .env 注入
+      EKG_LLM_API_BASE: ${EKG_LLM_API_BASE:-}
+      EKG_LLM_API_KEY: ${EKG_LLM_API_KEY:-}
+      EKG_LLM_ALLOW_FAKE_FALLBACK: ${EKG_LLM_ALLOW_FAKE_FALLBACK:-true}
+      # 管理员凭证
+      EKG_AUTH_ADMIN_USERNAME: ${EKG_AUTH_ADMIN_USERNAME:-admin}
+      EKG_AUTH_ADMIN_PASSWORD: ${EKG_AUTH_ADMIN_PASSWORD:-admin123}
+      EKG_AUTH_TOKEN_TTL_HOURS: ${EKG_AUTH_TOKEN_TTL_HOURS:-12}
+      # 嵌入和重排序配置
+      EKG_EMBEDDING_PROVIDER: ${EKG_EMBEDDING_PROVIDER:-fake}
+      EKG_RERANK_PROVIDER: ${EKG_RERANK_PROVIDER:-fake}
+      EKG_SILICONFLOW_API_KEY: ${EKG_SILICONFLOW_API_KEY:-}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      # 持久化文件存储（文档上传、处理结果等）
+      - backend-storage:/app/storage
+      # 开发环境: 挂载源代码实现热重载
+      - ${BACKEND_MOUNT_SRC:-./backend}:/app
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; exit(0 if urllib.request.urlopen('http://localhost:8000/api/v1/health').status == 200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - app-network
+
+  # =========================================================
+  # 前端服务 (Next.js)
+  # =========================================================
+  frontend:
+    build:
+      context: ./frontend
+      target: ${FRONTEND_TARGET:-runner}
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_BASE:-enterprise-kg}-frontend:${IMAGE_TAG:-latest}
+    container_name: enterprise-kg-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      # 后端 API 地址（Docker 内部网络）
+      NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-http://backend:8000/api/v1}
+      NODE_ENV: ${NODE_ENV:-production}
+      NEXT_TELEMETRY_DISABLED: 1
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - app-network
+
+# =========================================================
+# 持久化卷定义
+# =========================================================
+volumes:
+  pgdata:
+    name: enterprise-kg-pgdata
+  backend-storage:
+    name: enterprise-kg-backend-storage
+
+# =========================================================
+# 网络定义
+# =========================================================
+networks:
+  app-network:
+    name: enterprise-kg-network
+    driver: bridge

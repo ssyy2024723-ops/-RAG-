@@ -1,0 +1,273 @@
+.toolbarBrand {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.brandMark {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: var(--bg-app);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  background: var(--accent-amber);
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  border-radius: 0;
+  border: 1px solid var(--border-focus);
+}
+
+.toolbarTitle {
+  margin: 0;
+  font-size: 1.5rem;
+  color: var(--text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-family: var(--font-mono);
+}
+
+.toolbarSubtitle {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-family: var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  letter-spacing: 0.1em;
+  margin-bottom: var(--space-1);
+}
+
+.toolbarActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.toolbarButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 var(--space-4);
+  background: transparent;
+  border: 1px solid var(--border-base);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-radius: 0;
+  transition: none;
+  cursor: pointer;
+}
+
+.btnDeco {
+  color: var(--border-focus);
+  transition: none;
+}
+
+.toolbarButton:hover {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: var(--accent-amber);
+  color: var(--text-primary);
+}
+
+.toolbarButton:hover .btnDeco {
+  color: var(--accent-amber);
+}
+
+.toolbarButton.isActive {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: var(--accent-amber);
+  color: var(--text-primary);
+}
+
+.toolbarButton.isActive .btnDeco {
+  color: var(--accent-amber);
+}
+
+.accountMenu {
+  position: relative;
+  margin-left: var(--space-2);
+}
+
+.accountTrigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  background: transparent;
+  border: 1px solid var(--border-dim);
+  border-radius: 0;
+  transition: none;
+  cursor: pointer;
+}
+
+.accountTrigger:hover {
+  background: var(--bg-highlight);
+  border-color: var(--border-base);
+}
+
+.accountTriggerAvatar {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  background: var(--bg-surface);
+  color: var(--accent-amber);
+  border: 1px solid var(--border-base);
+  border-radius: 0;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+.accountTriggerCopy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.accountTriggerCopy strong {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.accountTriggerCopy small {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.accountBackdrop {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+  border: none;
+  z-index: 40;
+}
+
+.accountPopover {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  width: 320px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-base);
+  border-radius: 0;
+  padding: var(--space-4);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.panelRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--border-dim);
+  padding-bottom: var(--space-3);
+}
+
+.popoverTitle {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  color: var(--text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.accountCard {
+  background: var(--bg-highlight);
+  border: 1px solid var(--border-base);
+  border-radius: 0;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.accountCard strong {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  color: var(--text-primary);
+}
+
+.accountCard span {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.accountCard small {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-muted);
+}
+
+.actionRow {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.buttonPrimary,
+.buttonSecondary {
+  flex: 1;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-radius: 0;
+  transition: none;
+  cursor: pointer;
+}
+
+.buttonPrimary {
+  background: var(--accent-amber);
+  color: var(--bg-app);
+  border: 1px solid var(--accent-amber);
+}
+
+.buttonPrimary:hover {
+  background: rgba(245, 158, 11, 0.15);
+  color: var(--accent-amber);
+  border-color: var(--accent-amber);
+}
+
+.buttonSecondary {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-base);
+}
+
+.buttonSecondary:hover:not(:disabled) {
+  border-color: var(--text-primary);
+  color: var(--text-primary);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.buttonSecondary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  border-color: var(--border-dim);
+  color: var(--text-muted);
+}

@@ -1,0 +1,174 @@
+# =============================================================================
+# 部署工作流 - 手动触发自动部署到服务器
+# 触发条件: 手动触发 (workflow_dispatch)
+# 功能: Docker 镜像构建 -> 推送至容器注册表 -> 远程服务器部署
+# =============================================================================
+name: Deploy
+
+on:
+  # 手动触发部署
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "部署目标环境"
+        required: true
+        default: "production"
+        type: choice
+        options:
+          - production
+          - staging
+      image_tag:
+        description: "Docker 镜像标签 (默认: git commit hash)"
+        required: false
+        default: ""
+      run_migrations:
+        description: "是否执行数据库迁移"
+        required: true
+        default: true
+        type: boolean
+
+env:
+  # 容器注册表配置（默认使用 GitHub Container Registry）
+  REGISTRY: ghcr.io
+  # GitHub 仓库名称（自动转为小写）
+  IMAGE_BASE: ${{ github.repository }}
+  # Python 和 Node 版本
+  PYTHON_VERSION: "3.11"
+  NODE_VERSION: "20"
+
+jobs:
+  # =========================================================
+  # Job 1: 构建并推送 Docker 镜像
+  # =========================================================
+  build-and-push:
+    name: 构建并推送 Docker 镜像
+    runs-on: ubuntu-latest
+    # 设置镜像推送权限
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      # 检出代码
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      # 登录到容器注册表 (GitHub Container Registry)
+      - name: 登录到 GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 确定镜像标签
+      - name: 生成镜像标签
+        id: meta
+        run: |
+          # 使用用户指定的标签，或 fallback 到 git commit hash
+          TAG="${{ github.event.inputs.image_tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="${GITHUB_SHA::7}"
+          fi
+          echo "tag=${TAG}" >> $GITHUB_OUTPUT
+          echo "前端镜像: ${REGISTRY,,}/${IMAGE_BASE,,}-frontend:${TAG}"
+          echo "后端镜像: ${REGISTRY,,}/${IMAGE_BASE,,}-backend:${TAG}"
+
+      # 设置 Docker Buildx（支持多架构构建）
+      - name: 设置 Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # 构建并推送后端镜像
+      - name: 构建并推送后端镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ github.repository }}-backend:${{ steps.meta.outputs.tag }}
+            ${{ env.REGISTRY }}/${{ github.repository }}-backend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            BUILDKIT_CONTEXT_KEEP_GIT_DIR=1
+
+      # 构建并推送前端镜像
+      - name: 构建并推送前端镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ github.repository }}-frontend:${{ steps.meta.outputs.tag }}
+            ${{ env.REGISTRY }}/${{ github.repository }}-frontend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # =========================================================
+  # Job 2: 部署到目标服务器（通过 SSH）
+  # NOTE: 如果你使用不同的部署方式（k8s, docker swarm 等），
+  #       请修改此 Job 的执行逻辑
+  # =========================================================
+  deploy:
+    name: 部署到 ${{ github.event.inputs.environment }} 环境
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    # 需要配置以下 GitHub Secrets:
+    # DEPLOY_HOST     - 服务器 IP 或域名
+    # DEPLOY_USER     - SSH 用户名
+    # DEPLOY_SSH_KEY  - SSH 私钥
+    # DEPLOY_PATH     - 部署目录路径
+    if: ${{ secrets.DEPLOY_HOST != '' }}
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 生成镜像标签
+        id: meta
+        run: |
+          TAG="${{ github.event.inputs.image_tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="${GITHUB_SHA::7}"
+          fi
+          echo "tag=${TAG}" >> $GITHUB_OUTPUT
+
+      # 通过 SSH 连接到服务器执行部署
+      - name: SSH 部署到远程服务器
+        uses: appleboy/ssh-action@v1.1.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT || '22' }}
+          script: |
+            # 进入部署目录
+            cd ${{ secrets.DEPLOY_PATH }}
+
+            # 登录到容器注册表
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ${{ env.REGISTRY }} -u ${{ github.actor }} --password-stdin
+
+            # 拉取最新镜像
+            docker compose pull
+
+            # 如果启用了数据库迁移，先执行迁移
+            if [ "${{ github.event.inputs.run_migrations }}" = "true" ]; then
+              echo "执行数据库迁移..."
+              docker compose run --rm backend alembic upgrade head
+            fi
+
+            # 重启服务
+            docker compose up -d --remove-orphans
+
+            # 清理旧镜像
+            docker image prune -f
+
+  # 在没有配置 DEPLOY_HOST 的情况下只构建不部署
+  deploy-skip:
+    name: 跳过部署（未配置服务器）
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    if: ${{ secrets.DEPLOY_HOST == '' }}
+    steps:
+      - name: 跳过部署通知
+        run: echo "⚠️ 未配置 DEPLOY_HOST Secret，跳过远程部署步骤。镜像已成功推送到 ${{ env.REGISTRY }}。"

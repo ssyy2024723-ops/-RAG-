@@ -12,6 +12,22 @@ import {
 } from "../lib/dashboard";
 import { FeedbackBanner, FilePreviewList, StatusPill } from "./ui-kit";
 
+const DZ = {
+  border: "1px dashed var(--border-dim)",
+  background: "var(--bg-app)",
+  padding: "14px 16px",
+  display: "grid",
+  gap: "12px",
+  fontFamily: "var(--font-mono)"
+};
+
+const dropzoneRow = {
+  display: "flex",
+  alignItems: "flex-start",
+  justifyContent: "space-between",
+  gap: "14px"
+};
+
 export default function DocumentsSection({
   adminEnabled = false,
   ragFiles,
@@ -35,7 +51,7 @@ export default function DocumentsSection({
   onDeleteDocument,
   selectionEnabled = false,
   selectedDocumentIds = [],
-  selectionSessionTitle = "当前会话",
+  selectionSessionTitle = "\u5f53\u524d\u4f1a\u8bdd",
   onToggleSelectDocument,
   onSelectVisibleReady,
   onClearSelectedDocuments
@@ -43,24 +59,21 @@ export default function DocumentsSection({
   return (
     <section className="page-stack">
       <div className="split-grid">
-        <article className="panel-card">
-          <div className="panel-row">
-            <div>
-              <p className="eyebrow">RAG 流程</p>
-              <h3>上传用于检索的文档</h3>
-            </div>
+        <div style={DZ}>
+          <div style={dropzoneRow}>
+            <p className="eyebrow" style={{ marginBottom: 0 }}>RAG // UPLOAD</p>
             <button
               className="button button-primary"
               type="button"
               onClick={() => onUpload("rag")}
               disabled={!adminEnabled}
             >
-              开始上传
+              UPLOAD
             </button>
           </div>
 
           <label className="field-block">
-            <span>选择文件</span>
+            <span>SELECT FILES</span>
             <input
               type="file"
               multiple
@@ -69,27 +82,24 @@ export default function DocumentsSection({
             />
           </label>
 
-          <FilePreviewList files={ragFiles} emptyText="RAG 流程还没有选择文件。" />
-        </article>
+          <FilePreviewList files={ragFiles} emptyText="NO FILES STAGED FOR RAG PIPELINE." />
+        </div>
 
-        <article className="panel-card">
-          <div className="panel-row">
-            <div>
-              <p className="eyebrow">LightRAG 流程</p>
-              <h3>上传用于图谱索引的文档</h3>
-            </div>
+        <div style={DZ}>
+          <div style={dropzoneRow}>
+            <p className="eyebrow" style={{ marginBottom: 0 }}>LIGHTRAG // UPLOAD</p>
             <button
               className="button button-primary"
               type="button"
               onClick={() => onUpload("lightrag")}
               disabled={!adminEnabled}
             >
-              开始上传
+              UPLOAD
             </button>
           </div>
 
           <label className="field-block">
-            <span>选择文件</span>
+            <span>SELECT FILES</span>
             <input
               type="file"
               multiple
@@ -100,23 +110,22 @@ export default function DocumentsSection({
 
           <FilePreviewList
             files={lightragFiles}
-            emptyText="LightRAG 流程还没有选择文件。"
+            emptyText="NO FILES STAGED FOR LIGHTRAG PIPELINE."
           />
-        </article>
+        </div>
       </div>
 
       {!adminEnabled ? (
-        <article className="panel-card">
-          <p className="eyebrow">Admin login required for uploads and document management.</p>
-        </article>
+        <div className="empty-block">
+          <span style={{ fontFamily: "var(--font-mono)", textTransform: "uppercase", letterSpacing: "0.08em", fontSize: "var(--text-xs)" }}>
+            ADMIN LOGIN REQUIRED FOR UPLOADS AND DOCUMENT MANAGEMENT.
+          </span>
+        </div>
       ) : null}
 
-      <article className="panel-card">
+      <div style={{ border: "1px solid var(--border-base)", background: "var(--bg-panel)", padding: "16px", display: "grid", gap: "12px" }}>
         <div className="panel-row">
-          <div>
-            <p className="eyebrow">文档库</p>
-            <h3>统一查看全部文件和处理任务</h3>
-          </div>
+          <p className="eyebrow" style={{ marginBottom: 0 }}>DOCUMENTS // LIBRARY</p>
 
           <div className="action-row">
             <input
@@ -124,7 +133,7 @@ export default function DocumentsSection({
               type="text"
               value={librarySearch}
               onChange={(event) => setLibrarySearch(event.target.value)}
-              placeholder="按名称、类型、解析器或索引模式搜索"
+              placeholder="FILTER BY NAME, TYPE, PARSER, MODE..."
             />
 
             <select
@@ -145,7 +154,7 @@ export default function DocumentsSection({
               onClick={onRefreshDocuments}
               disabled={documentsBusy}
             >
-              {documentsBusy ? "刷新中..." : "刷新"}
+              {documentsBusy ? "REFRESHING..." : "REFRESH"}
             </button>
           </div>
         </div>
@@ -154,14 +163,14 @@ export default function DocumentsSection({
           <div className="selection-toolbar">
             <div className="selection-summary">
               <strong>{selectionSessionTitle}</strong>
-              <span>已选择 {selectedDocumentIds.length} 个就绪文档</span>
+              <span>SELECTED {selectedDocumentIds.length} READY DOCUMENTS</span>
             </div>
             <div className="action-row">
               <button className="button button-secondary" type="button" onClick={onSelectVisibleReady}>
-                选择当前可用结果
+                SELECT VISIBLE READY
               </button>
               <button className="button button-secondary" type="button" onClick={onClearSelectedDocuments}>
-                清空已选
+                CLEAR SELECTION
               </button>
             </div>
           </div>
@@ -176,13 +185,13 @@ export default function DocumentsSection({
             <table className="data-table">
               <thead>
                 <tr>
-                  {selectionEnabled ? <th>会话</th> : null}
-                  <th>文档</th>
-                  <th>状态</th>
-                  <th>模式</th>
-                  <th>进度</th>
-                  <th>更新时间</th>
-                  <th>操作</th>
+                  {selectionEnabled ? <th>SESS</th> : null}
+                  <th>DOCUMENT</th>
+                  <th>STATUS</th>
+                  <th>MODE</th>
+                  <th>PROGRESS</th>
+                  <th>UPDATED</th>
+                  <th>ACTIONS</th>
                 </tr>
               </thead>
 
@@ -207,7 +216,7 @@ export default function DocumentsSection({
                       <div className="table-main">
                         <strong>{document.name}</strong>
                         <span>
-                          {document.file_type.toUpperCase()}，解析器 {document.parser}
+                          {document.file_type.toUpperCase()} &middot; {document.parser}
                         </span>
                       </div>
                     </td>
@@ -218,7 +227,9 @@ export default function DocumentsSection({
                       </StatusPill>
                     </td>
 
-                    <td>{formatIndexingMode(document.current_indexing_type)}</td>
+                    <td style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-sm)" }}>
+                      {formatIndexingMode(document.current_indexing_type)}
+                    </td>
 
                     <td>
                       <div className="progress-stack">
@@ -229,7 +240,9 @@ export default function DocumentsSection({
                       </div>
                     </td>
 
-                    <td>{formatShortDate(document.updated_at)}</td>
+                    <td style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-sm)", color: "var(--text-muted)" }}>
+                      {formatShortDate(document.updated_at)}
+                    </td>
 
                     <td>
                       <div className="table-actions">
@@ -247,7 +260,7 @@ export default function DocumentsSection({
                           onClick={() => onProcessDocument(document.id, "lightrag")}
                           disabled={!adminEnabled}
                         >
-                          LightRAG
+                          LIGHTRAG
                         </button>
                         {document.latest_job?.status === "failed" && document.latest_job?.id ? (
                           <button
@@ -256,7 +269,7 @@ export default function DocumentsSection({
                             onClick={() => onRetryDocument(document.id, document.latest_job.id)}
                             disabled={!adminEnabled}
                           >
-                            重试
+                            RETRY
                           </button>
                         ) : null}
                         {(document.latest_job?.status === "queued" ||
@@ -268,7 +281,7 @@ export default function DocumentsSection({
                             onClick={() => onCancelJob(document.latest_job.id)}
                             disabled={!adminEnabled}
                           >
-                            取消
+                            CANCEL
                           </button>
                         ) : null}
                         <button
@@ -277,7 +290,7 @@ export default function DocumentsSection({
                           onClick={() => onDeleteDocument(document.id)}
                           disabled={!adminEnabled}
                         >
-                          删除
+                          DELETE
                         </button>
                       </div>
                     </td>
@@ -289,11 +302,11 @@ export default function DocumentsSection({
         ) : (
           <div className="empty-block">
             {documentsLoaded
-              ? "没有文档符合当前筛选条件。"
-              : "请先加载文档库以查看当前文件。"}
+              ? "NO DOCUMENTS MATCH CURRENT FILTERS."
+              : "LOAD DOCUMENT LIBRARY TO VIEW FILES."}
           </div>
         )}
-      </article>
+      </div>
     </section>
   );
 }

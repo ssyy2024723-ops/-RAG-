@@ -1,80 +1,94 @@
 "use client";
 
 import { formatDateTime } from "../lib/dashboard";
+import styles from "../styles/ui-kit.module.css";
 
 export function MetricCard({ label, value, detail = "" }) {
   return (
-    <div className="metric-card">
-      <span>{label}</span>
-      <strong>{value}</strong>
-      {detail ? <small>{detail}</small> : null}
+    <div className={styles.metricCard}>
+      <span className={styles.metricLabel}>{label}</span>
+      <strong className={styles.metricValue}>{value}</strong>
+      {detail ? <small className={styles.metricDetail}>{detail}</small> : null}
+      <div className={styles.metricCardDeco}></div>
     </div>
   );
 }
 
 export function StatusPill({ tone = "neutral", children }) {
-  return <span className={`status-pill is-${tone}`}>{children}</span>;
+  return (
+    <span className={`${styles.statusPill} ${styles[`tone-${tone}`]}`}>
+      {children}
+    </span>
+  );
 }
 
 export function FeedbackBanner({ notice, compact = false }) {
   if (!notice?.message) return null;
   return (
-    <div className={`feedback-banner is-${notice.tone} ${compact ? "is-compact" : ""}`}>
-      {notice.message}
+    <div className={`${styles.feedbackBanner} ${styles[`tone-${notice.tone}`]} ${compact ? styles.compact : ""}`}>
+      <span>{notice.message}</span>
     </div>
   );
 }
 
 export function FilePreviewList({ files = [], emptyText }) {
   return (
-    <div className="file-preview-list">
+    <div className={styles.filePreviewList}>
       {files.length ? (
         files.map((file) => (
-          <div key={`${file.name}-${file.lastModified}`} className="file-preview-item">
-            <strong>{file.name}</strong>
-            <span>{Math.max(file.size / 1024, 1).toFixed(1)} KB</span>
+          <div key={`${file.name}-${file.lastModified}`} className={styles.filePreviewItem}>
+            <div className={styles.fileIcon}></div>
+            <div className={styles.fileInfo}>
+              <strong className={styles.fileName}>{file.name}</strong>
+              <span className={styles.fileSize}>{Math.max(file.size / 1024, 1).toFixed(1)} KB</span>
+            </div>
           </div>
         ))
       ) : (
-        <div className="empty-inline">{emptyText}</div>
+        <div className={styles.emptyInline}>{emptyText}</div>
       )}
     </div>
   );
 }
 
 export function MessageCard({ message, onOpenSource }) {
-  const roleLabel = message.role === "user" ? "用户" : "助手";
+  const roleLabel = message.role === "user" ? "> USER" : "> SYSTEM";
+  const isUser = message.role === "user";
 
   return (
     <article
-      className={`message-card is-${message.role} ${message.error ? "is-error" : ""} ${
-        message.pending ? "is-pending" : ""
-      }`}
+      className={`${styles.messageCard} ${isUser ? styles.isUser : styles.isSystem} ${
+        message.error ? styles.isError : ""
+      } ${message.pending ? styles.isPending : ""}`}
     >
-      <div className="message-head">
-        <div className="message-role">
+      <div className={styles.messageHead}>
+        <div className={styles.messageRole}>
+          <div className={styles.roleIndicator}></div>
           <strong>{roleLabel}</strong>
-          {message.pending ? <StatusPill tone="info">思考中</StatusPill> : null}
-          {message.error ? <StatusPill tone="error">错误</StatusPill> : null}
+          {message.pending ? <StatusPill tone="info">THINKING</StatusPill> : null}
+          {message.error ? <StatusPill tone="error">ERROR</StatusPill> : null}
         </div>
-        <span>{formatDateTime(message.createdAt)}</span>
+        <span className={styles.messageTime}>{formatDateTime(message.createdAt)}</span>
       </div>
 
-      <div className="message-body">{message.content || "暂无内容。"}</div>
+      <div className={styles.messageBody}>{message.content || "-- EMPTY --"}</div>
 
       {!!message.sources?.length && (
-        <div className="source-list">
-          {message.sources.map((source, index) => (
-            <button
-              key={`${source.id || index}-${index}`}
-              type="button"
-              className="source-chip"
-              onClick={() => onOpenSource?.(source)}
-            >
-              <span>{source.document || "来源"}</span>
-              <small>相关度 {Number(source.score || 0).toFixed(3)}</small>
-            </button>
-          ))}
+        <div className={styles.sourceList}>
+          <div className={styles.sourceLabel}>SOURCES_</div>
+          <div className={styles.sourceItems}>
+            {message.sources.map((source, index) => (
+              <button
+                key={`${source.id || index}-${index}`}
+                type="button"
+                className={styles.sourceChip}
+                onClick={() => onOpenSource?.(source)}
+              >
+                <span className={styles.sourceName}>{source.document || "UNKNOWN"}</span>
+                <small className={styles.sourceScore}>SCORE: {Number(source.score || 0).toFixed(3)}</small>
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </article>
@@ -83,20 +97,27 @@ export function MessageCard({ message, onOpenSource }) {
 
 export function FieldBlock({ label, children, hint = "" }) {
   return (
-    <label className="field-block">
-      <span>{label}</span>
-      {children}
-      {hint ? <small>{hint}</small> : null}
+    <label className={styles.fieldBlock}>
+      <span className={styles.fieldLabel}>{label}</span>
+      <div className={styles.fieldInputWrapper}>
+        {children}
+      </div>
+      {hint ? <small className={styles.fieldHint}>{hint}</small> : null}
     </label>
   );
 }
 
 export function CheckBlock({ label, checked, onChange, hint = "", disabled = false }) {
   return (
-    <label className="check-block">
-      <input type="checkbox" checked={checked} onChange={onChange} disabled={disabled} />
-      <span>{label}</span>
-      {hint ? <small>{hint}</small> : null}
+    <label className={`${styles.checkBlock} ${disabled ? styles.disabled : ""}`}>
+      <div className={styles.checkboxWrapper}>
+        <input type="checkbox" checked={checked} onChange={onChange} disabled={disabled} className={styles.checkboxInput} />
+        <div className={styles.checkboxCustom}></div>
+      </div>
+      <div className={styles.checkContent}>
+        <span className={styles.checkLabel}>{label}</span>
+        {hint ? <small className={styles.checkHint}>{hint}</small> : null}
+      </div>
     </label>
   );
 }
@@ -105,21 +126,23 @@ export function ModalShell({ open, title, onClose, children, wide = false }) {
   if (!open) return null;
 
   return (
-    <div className="modal-shell" onClick={onClose}>
+    <div className={styles.modalShell} onClick={onClose}>
       <div
-        className={`modal-card ${wide ? "is-wide" : ""}`}
+        className={`${styles.modalCard} ${wide ? styles.isWide : ""}`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="panel-row">
+        <div className={styles.modalHeader}>
           <div>
-            <p className="eyebrow">弹窗</p>
-            <h3>{title}</h3>
+            <p className={styles.eyebrow}>MODAL // OVERRIDE</p>
+            <h3 className={styles.modalTitle}>{title}</h3>
           </div>
-          <button className="button button-secondary" type="button" onClick={onClose}>
-            关闭
+          <button className={styles.closeButton} type="button" onClick={onClose}>
+            [ CLOSE ]
           </button>
         </div>
-        {children}
+        <div className={styles.modalBody}>
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -136,20 +159,22 @@ export function DrawerShell({
   if (!open) return null;
 
   return (
-    <div className="drawer-shell">
-      <button className="drawer-backdrop" type="button" aria-label="关闭抽屉" onClick={onClose} />
-      <aside className={`drawer-panel is-${side} is-${width}`}>
-        <div className="drawer-header">
+    <div className={styles.drawerShell}>
+      <button className={styles.drawerBackdrop} type="button" aria-label="Close" onClick={onClose} />
+      <aside className={`${styles.drawerPanel} ${styles[`side-${side}`]} ${styles[`width-${width}`]}`}>
+        <div className={styles.drawerHeader}>
           <div>
-            <p className="eyebrow">抽屉</p>
-            <h3>{title}</h3>
+            <p className={styles.eyebrow}>DRAWER // OVERLAY</p>
+            <h3 className={styles.drawerTitle}>{title}</h3>
           </div>
-          <button className="button button-secondary" type="button" onClick={onClose}>
-            关闭
+          <button className={styles.closeButton} type="button" onClick={onClose}>
+            [ CLOSE ]
           </button>
         </div>
-        <div className="drawer-body">{children}</div>
+        <div className={styles.drawerBody}>{children}</div>
       </aside>
     </div>
   );
 }
+
+
