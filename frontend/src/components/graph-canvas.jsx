@@ -103,8 +103,8 @@ export default function GraphCanvas({
       <svg className="graph-svg" viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`} role="img">
         <defs>
           <linearGradient id="graph-edge-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#7da8ff" stopOpacity="0.9" />
-            <stop offset="100%" stopColor="#d4e2ff" stopOpacity="0.72" />
+            <stop offset="0%" stopColor="#5b9df5" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#90caf9" stopOpacity="0.65" />
           </linearGradient>
         </defs>
 

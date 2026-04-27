@@ -12,7 +12,7 @@ from uuid import uuid4
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.database import SessionLocal
+
 from app.core.errors import ServiceError
 from app.models.document import Document, DocumentChunk
 from app.models.job import ProcessingJob
@@ -385,6 +385,7 @@ class ProcessingService:
                         content=parsed.text,
                         effective_settings=RuntimeSettingsSnapshot.model_validate(applied_settings),
                         progress_callback=lambda update: self._update_lightrag_progress(
+                            db=self.db,
                             job_id=job.id,
                             document_id=document.id,
                             update=update,
@@ -701,28 +702,28 @@ class ProcessingService:
     def _update_lightrag_progress(
         self,
         *,
+        db: Session,
         job_id: str,
         document_id: str,
         update: LightRagProgressUpdate,
     ) -> None:
         progress = self._build_lightrag_progress(update=update)
-        with SessionLocal() as db:
-            repository = DocumentRepository(db)
-            job = repository.get_job(job_id)
-            document = repository.get_document(document_id)
-            if not job or not document:
-                return
-            if job.status != "processing" or document.status != "processing" or job.cancel_requested:
-                return
+        repository = DocumentRepository(db)
+        job = repository.get_job(job_id)
+        document = repository.get_document(document_id)
+        if not job or not document:
+            return
+        if job.status != "processing" or document.status != "processing" or job.cancel_requested:
+            return
 
-            current_percent = int(job.progress_percent or 0)
-            next_percent = max(current_percent, progress.percent)
-            if current_percent == next_percent and job.progress_message == progress.message:
-                return
+        current_percent = int(job.progress_percent or 0)
+        next_percent = max(current_percent, progress.percent)
+        if current_percent == next_percent and job.progress_message == progress.message:
+            return
 
-            job.progress_percent = next_percent
-            job.progress_message = progress.message
-            repository.save_job(job)
+        job.progress_percent = next_percent
+        job.progress_message = progress.message
+        repository.save_job(job)
 
     def _build_lightrag_progress(self, *, update: LightRagProgressUpdate) -> JobProgressState:
         if update.stage == "chunk":

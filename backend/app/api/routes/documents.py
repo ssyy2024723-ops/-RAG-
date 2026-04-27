@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps.auth import require_admin
 from app.core.database import get_db
+from app.core.errors import ServiceError
+from app.core.logging import logger
 from app.models.auth import User
 from app.schemas.document import (
     DeleteResponse,
@@ -30,9 +32,15 @@ def upload_documents(
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ):
-    del indexing_type
-    items = DocumentService(db).upload(files=files, parser=parser)
-    return items[0] if len(items) == 1 else items
+    try:
+        del indexing_type
+        items = DocumentService(db).upload(files=files, parser=parser)
+        return items[0] if len(items) == 1 else items
+    except ServiceError:
+        raise
+    except Exception as e:
+        logger.exception("Unexpected error in upload_documents")
+        raise ServiceError(status_code=500, code="INTERNAL_ERROR", message="An unexpected error occurred")
 
 
 @router.get("", response_model=DocumentListResponse)
@@ -41,7 +49,13 @@ def list_documents(
     name: str | None = None,
     db: Session = Depends(get_db),
 ) -> DocumentListResponse:
-    return DocumentListResponse(items=DocumentService(db).list_documents(status=status, name=name))
+    try:
+        return DocumentListResponse(items=DocumentService(db).list_documents(status=status, name=name))
+    except ServiceError:
+        raise
+    except Exception as e:
+        logger.exception("Unexpected error in list_documents")
+        raise ServiceError(status_code=500, code="INTERNAL_ERROR", message="An unexpected error occurred")
 
 
 @router.post("/{document_id}/process", response_model=DocumentProcessResponse)
@@ -51,10 +65,16 @@ def process_document(
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ) -> DocumentProcessResponse:
-    document = DocumentService(db).get_document(document_id)
-    response = ProcessingService(db).submit_document(document, indexing_type=indexing_type)
-    get_processing_worker().enqueue(response.job_id)
-    return response
+    try:
+        document = DocumentService(db).get_document(document_id)
+        response = ProcessingService(db).submit_document(document, indexing_type=indexing_type)
+        get_processing_worker().enqueue(response.job_id)
+        return response
+    except ServiceError:
+        raise
+    except Exception as e:
+        logger.exception("Unexpected error in process_document")
+        raise ServiceError(status_code=500, code="INTERNAL_ERROR", message="An unexpected error occurred")
 
 
 @router.get("/{document_id}/jobs", response_model=ProcessingJobListResponse)
@@ -63,7 +83,13 @@ def list_document_jobs(
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ) -> ProcessingJobListResponse:
-    return ProcessingJobListResponse(items=ProcessingService(db).list_jobs(document_id))
+    try:
+        return ProcessingJobListResponse(items=ProcessingService(db).list_jobs(document_id))
+    except ServiceError:
+        raise
+    except Exception as e:
+        logger.exception("Unexpected error in list_document_jobs")
+        raise ServiceError(status_code=500, code="INTERNAL_ERROR", message="An unexpected error occurred")
 
 
 @router.get("/jobs/{job_id}", response_model=ProcessingJobSummary)
@@ -72,7 +98,13 @@ def get_job_status(
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ) -> ProcessingJobSummary:
-    return ProcessingService(db).get_job_status(job_id)
+    try:
+        return ProcessingService(db).get_job_status(job_id)
+    except ServiceError:
+        raise
+    except Exception as e:
+        logger.exception("Unexpected error in get_job_status")
+        raise ServiceError(status_code=500, code="INTERNAL_ERROR", message="An unexpected error occurred")
 
 
 @router.post("/{document_id}/jobs/{job_id}/retry", response_model=DocumentProcessResponse)
@@ -82,9 +114,15 @@ def retry_document_job(
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ) -> DocumentProcessResponse:
-    response = ProcessingService(db).retry_job(document_id, job_id)
-    get_processing_worker().enqueue(response.job_id)
-    return response
+    try:
+        response = ProcessingService(db).retry_job(document_id, job_id)
+        get_processing_worker().enqueue(response.job_id)
+        return response
+    except ServiceError:
+        raise
+    except Exception as e:
+        logger.exception("Unexpected error in retry_document_job")
+        raise ServiceError(status_code=500, code="INTERNAL_ERROR", message="An unexpected error occurred")
 
 
 @router.post("/jobs/{job_id}/cancel", response_model=ProcessingJobSummary)
@@ -93,7 +131,13 @@ def cancel_document_job(
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ) -> ProcessingJobSummary:
-    return ProcessingService(db).cancel_job(job_id)
+    try:
+        return ProcessingService(db).cancel_job(job_id)
+    except ServiceError:
+        raise
+    except Exception as e:
+        logger.exception("Unexpected error in cancel_document_job")
+        raise ServiceError(status_code=500, code="INTERNAL_ERROR", message="An unexpected error occurred")
 
 
 @router.delete("/{document_id}", response_model=DeleteResponse)
@@ -102,4 +146,10 @@ def delete_document(
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ) -> DeleteResponse:
-    return DocumentService(db).delete_document(document_id)
+    try:
+        return DocumentService(db).delete_document(document_id)
+    except ServiceError:
+        raise
+    except Exception as e:
+        logger.exception("Unexpected error in delete_document")
+        raise ServiceError(status_code=500, code="INTERNAL_ERROR", message="An unexpected error occurred")

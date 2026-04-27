@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps.auth import get_optional_current_user
 from app.core.database import get_db
+from app.core.errors import ServiceError
+from app.core.logging import logger
 from app.models.auth import User
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.services.chat_service import ChatService
@@ -19,4 +21,10 @@ def chat(
     db: Session = Depends(get_db),
     user: User | None = Depends(get_optional_current_user),
 ) -> ChatResponse:
-    return ChatService(db).ask(payload, user=user)
+    try:
+        return ChatService(db).ask(payload, user=user)
+    except ServiceError:
+        raise
+    except Exception as e:
+        logger.exception("Unexpected error in chat")
+        raise ServiceError(status_code=500, code="INTERNAL_ERROR", message="An unexpected error occurred")

@@ -290,6 +290,7 @@ export default function WorkspaceSection({
   activeSessionId,
   onSelectSession,
   onCreateSession,
+  onDeleteSession,
   activeSession,
   selectedDocuments,
   workspaceNotice,
@@ -381,7 +382,12 @@ export default function WorkspaceSection({
               <h3>围绕当前上下文进行问答</h3>
             </div>
             <div className="action-row">
-              <button className="button button-secondary" type="button" onClick={onClearSession}>
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={onClearSession}
+                disabled={!sessions.length}
+              >
                 清空会话
               </button>
               <button className="button button-primary" type="button" onClick={onCreateSession}>
@@ -390,20 +396,45 @@ export default function WorkspaceSection({
             </div>
           </div>
 
-          <div className="session-pill-row">
-            {sessions.map((session) => (
-              <button
-                key={session.id}
-                type="button"
-                className={`session-pill ${session.id === activeSessionId ? "is-active" : ""}`}
-                onClick={() => onSelectSession(session.id)}
-              >
-                <strong>{session.title}</strong>
-                <span>{session.messages.length} 条消息</span>
-                <small>{formatShortDate(session.createdAt)}</small>
+          {sessions.length ? (
+            <div className="session-pill-row">
+              {sessions.map((session) => (
+                <div
+                  key={session.id}
+                  className={`session-pill ${session.id === activeSessionId ? "is-active" : ""}`}
+                >
+                  <button
+                    type="button"
+                    className="session-pill-inner"
+                    onClick={() => onSelectSession(session.id)}
+                  >
+                    <strong>{session.title}</strong>
+                    <span>{session.messages.length} 条消息</span>
+                    <small>{formatShortDate(session.createdAt)}</small>
+                  </button>
+                  <button
+                    type="button"
+                    className="session-pill-remove"
+                    aria-label="删除会话"
+                    title="删除会话"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onDeleteSession(session.id);
+                    }}
+                  >
+                    &times;
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="empty-block session-empty-hint">
+              <p>暂无会话，请新建一个开始。</p>
+              <button className="button button-primary" type="button" onClick={onCreateSession}>
+                新建会话
               </button>
-            ))}
-          </div>
+            </div>
+          )}
 
           <FeedbackBanner notice={workspaceNotice} />
 
@@ -413,8 +444,10 @@ export default function WorkspaceSection({
                 activeSession.messages.map((message) => (
                   <MessageCard key={message.id} message={message} onOpenSource={onOpenSource} />
                 ))
-              ) : (
+              ) : sessions.length ? (
                 <div className="empty-block">先在左侧选择文档，再在这里开始问答。当前会话的所有消息都会保存在这里。</div>
+              ) : (
+                <div className="empty-block">请先新建一个会话，再开始问答。</div>
               )}
             </div>
 
@@ -433,7 +466,12 @@ export default function WorkspaceSection({
 
               <div className="composer-actions">
                 <div className="hint-text">当前会话共 {activeSession?.messages?.length || 0} 条消息</div>
-                <button className="button button-primary" type="button" onClick={onSubmitChat} disabled={chatBusy}>
+                <button
+                  className="button button-primary"
+                  type="button"
+                  onClick={onSubmitChat}
+                  disabled={chatBusy || !sessions.length}
+                >
                   {chatBusy ? "提交中..." : "发送问题"}
                 </button>
               </div>

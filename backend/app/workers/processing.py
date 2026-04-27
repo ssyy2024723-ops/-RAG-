@@ -71,11 +71,16 @@ class ProcessingWorker:
                                     job_id,
                                     f"Unexpected worker error: {exc}",
                                 )
-                            except Exception:
-                                logger.exception(
-                                    "Processing worker could not persist failure state for job %s.",
+                            except Exception as recovery_error:
+                                logger.critical(
+                                    "CRITICAL: Failed to mark job %s as failed. "
+                                    "Job may be stuck in processing state. "
+                                    "Original error: %s, Recovery error: %s",
                                     job_id,
+                                    exc,
+                                    recovery_error,
                                 )
+                                # 最后的兜底：至少记录到文件或发送告警
             finally:
                 if job_id:
                     with self._lock:

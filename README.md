@@ -138,7 +138,20 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 - API：`http://127.0.0.1:8000/api/v1`
 - OpenAPI：`http://127.0.0.1:8000/docs`
 
-### 3. 启动前端
+### 3. 配置前端环境变量
+
+```powershell
+cd frontend
+Copy-Item .env.local.example .env.local
+```
+
+前端使用 `NEXT_PUBLIC_API_BASE` 来指定后端 API 地址，默认值指向本地开发后端：
+
+- `NEXT_PUBLIC_API_BASE`：后端 API 地址，默认 `http://localhost:8000/api/v1`
+
+部署到其他环境时，修改 `.env.local` 中的 `NEXT_PUBLIC_API_BASE` 为实际地址即可。
+
+### 4. 启动前端
 
 ```powershell
 cd frontend

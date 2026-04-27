@@ -2,11 +2,12 @@
 
 export const STORAGE_KEYS = {
   settings: "ekg-react-settings",
-  sessions: "ekg-react-sessions"
+  sessions: "ekg-react-sessions",
+  auth: "ekg-react-auth"
 };
 
 export const DEFAULT_SETTINGS = {
-  apiBase: "http://localhost:8000/api/v1",
+  apiBase: process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000/api/v1",
   llmModel: "deepseek",
   llmApiBase: "",
   llmApiKey: "",
