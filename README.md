@@ -7,10 +7,13 @@
 ## ✨ 主要特性
 
 - 📄 **文档管理**：支持多种格式文档上传与处理（RAG / LightRAG）
-- 💬 **智能问答**：基于文档内容的上下文检索与回答
+- 💬 **智能问答**：基于文档内容的上下文检索与回答，持久化聊天会话与历史记录
 - 🕸️ **知识图谱**：可视化知识图谱浏览、实体搜索、节点聚焦
+- 💾 **聊天会话**：多会话管理，自动保存聊天历史，支持导出
 - ⚙️ **灵活配置**：支持模型、检索、图谱参数自定义
 - 🔐 **权限管理**：匿名访问 + 管理员后台双模式
+- 🐳 **Docker 编排**：一键部署整套前后端 + PostgreSQL 服务
+- 🔄 **CI/CD 集成**：自动测试、代码检查、Docker 镜像构建与自动部署
 
 ## 📸 界面预览
 
@@ -49,22 +52,33 @@
 
 ```text
 .
-├── backend/              # 后端服务
-│   ├── alembic/         # 数据库迁移
-│   ├── app/             # 应用代码
-│   ├── tests/           # 后端测试
+├── .github/             # GitHub CI/CD 工作流
+│   └── workflows/
+│       ├── ci.yml      # 自动测试与代码检查
+│       └── deploy.yml  # 手动触发自动部署
+├── backend/             # 后端服务 (FastAPI)
+│   ├── alembic/        # 数据库迁移
+│   ├── app/
+│   │   ├── api/        # API 路由 (chat, sessions, documents, kg, settings, auth)
+│   │   ├── models/     # 数据模型 (含 ChatSession / ChatMessage)
+│   │   └── schemas/    # Pydantic 校验
+│   ├── Dockerfile
 │   └── requirements.txt
-├── frontend/            # 前端应用
+├── frontend/            # 前端应用 (Next.js 16 + React 19)
 │   ├── src/
 │   │   ├── app/        # Next.js 页面
 │   │   ├── components/ # React 组件
-│   │   └── lib/        # 工具库
+│   │   ├── styles/     # CSS Modules (ui-kit, dashboard)
+│   │   └── lib/        # 工具库与 hook
+│   ├── Dockerfile
 │   └── package.json
-└── tests/              # E2E 测试
-    ├── api/            # API 测试
-    ├── e2e/            # 端到端测试
-    ├── security/       # 安全测试
-    └── screenshots/    # 测试截图
+├── docker-compose.yml   # 完整编排: 前端 + 后端 + PostgreSQL
+├── tests/               # E2E 与 API 测试
+│   ├── api/
+│   ├── e2e/
+│   ├── security/
+│   └── screenshots/
+└── README.md
 ```
 
 ## 🚀 快速开始
@@ -195,11 +209,17 @@ npm run test:e2e
 ### 公开接口（匿名可访问）
 
 ```
-GET  /api/v1/documents          # 获取文档列表
-POST /api/v1/chat               # 发起问答
-GET  /api/v1/kg/search          # 搜索知识图谱
-GET  /api/v1/kg/graph           # 获取图谱数据
-GET  /api/v1/settings/models    # 获取模型设置
+GET    /api/v1/documents                     # 获取文档列表
+POST   /api/v1/chat                          # 发起问答
+GET    /api/v1/kg/search                     # 搜索知识图谱
+GET    /api/v1/kg/graph                      # 获取图谱数据
+GET    /api/v1/settings/models               # 获取模型设置
+POST   /api/v1/chat/sessions                 # 创建聊天会话
+GET    /api/v1/chat/sessions                 # 获取会话列表
+GET    /api/v1/chat/sessions/{id}            # 获取会话历史（含消息）
+DELETE /api/v1/chat/sessions/{id}            # 删除会话
+POST   /api/v1/chat/sessions/{id}/messages   # 追加消息到会话
+GET    /api/v1/chat/sessions/{id}/export     # 导出会话
 ```
 
 ### 管理员接口（需登录）
@@ -218,7 +238,19 @@ PUT    /api/v1/settings/models               # 更新设置
 
 ## 🐳 Docker 部署
 
-### 使用 PostgreSQL
+项目支持两种 Docker 部署方式：
+
+### 方式一：完整编排（推荐）
+
+一键启动前端、后端和 PostgreSQL：
+
+```bash
+docker compose up -d
+```
+
+前端访问 `http://localhost:3000`，后端 API 访问 `http://localhost:8000/api/v1`。
+
+### 方式二：仅数据库（本地开发）
 
 ```powershell
 cd backend
@@ -236,6 +268,29 @@ EKG_DATABASE_URL=postgresql://user:password@localhost:5432/dbname
 ```powershell
 alembic upgrade head
 ```
+
+### 独立构建
+
+```bash
+# 构建后端镜像
+docker build -t enterprise-kg-backend ./backend
+
+# 构建前端镜像
+docker build -t enterprise-kg-frontend ./frontend
+```
+
+## 🔄 CI/CD 自动部署
+
+项目内置了 GitHub Actions 工作流：
+
+### CI (持续集成)
+- **触发条件**: 推送或 PR 到 `main` 分支时自动运行
+- **流程**: TypeScript 类型检查 → 前端构建 → Python 代码检查 → 后端测试 → Docker 镜像构建验证
+
+### Deploy (自动部署)
+- **触发条件**: 手动触发 (`workflow_dispatch`)
+- **流程**: Docker 镜像构建 → 推送至 GitHub Container Registry → SSH 部署到远程服务器
+- **前置条件**: 在 GitHub Secrets 中配置 `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`
 
 ## 🛠️ 开发指南
 
@@ -293,6 +348,20 @@ npm run start
 - 需要管理员登录后才能上传和管理文档
 
 ## 📝 更新日志
+
+### v0.3.0 (2026-04-28)
+- ✅ **「Industrial Neuro-Syntax」前端 UI/UX 重构** — 全量界面翻新
+  - 零圆角、高密度、IDE 风格的全新布局体系
+  - Amber/Steel/Vantablack 工业感色板
+  - 全屏边缘贴合驾驶舱（Cockpit）布局
+  - 知识图谱节点由圆形改为锐利方形配色
+  - 聊天消息从气泡拍平为全宽区块布局
+- ✅ **聊天会话与历史记录** — `ChatSession`/`ChatMessage` 数据模型 + 完整 API
+- ✅ **CI/CD 持续集成** — GitHub Actions 自动测试与代码检查
+- ✅ **自动部署工作流** — Docker 镜像构建 + SSH 远程部署
+- ✅ **Docker 完整编排** — `docker-compose.yml` 一键启动全栈服务
+- ✅ **前后端独立 Dockerfile** — 支持单独构建与部署
+- ✅ **更新界面截图** — 全部 6 张预览图已替换为新样式
 
 ### v0.2.0 (2026-04-27)
 - ✅ 完整的自动化测试套件（24个测试，100%通过）
