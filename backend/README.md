@@ -18,16 +18,16 @@ Useful endpoints:
 - OpenAPI: `http://localhost:8000/docs`
 - Fake model API: `http://localhost:8000/v1`
 
-## DeepSeek Server-Side Configuration
+## Claude Server-Side Configuration
 
 The browser should not send real LLM credentials anymore. Chat requests are proxied by the backend.
 
 Set these variables in `backend/.env`:
 
 ```env
-EKG_DEFAULT_LLM_MODEL=deepseek
-EKG_LLM_API_BASE=https://api.deepseek.com/v1
-EKG_LLM_API_KEY=your_deepseek_key
+EKG_DEFAULT_LLM_MODEL=anthropic/claude-opus-4-7
+EKG_LLM_API_BASE=https://api.anthropic.com/v1
+EKG_LLM_API_KEY=your_anthropic_key
 EKG_LLM_ALLOW_FAKE_FALLBACK=true
 ```
 

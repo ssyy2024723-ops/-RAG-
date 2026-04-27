@@ -1,4 +1,4 @@
-const { Builder, By } = require('selenium-webdriver');
+const { Builder, By, until } = require('selenium-webdriver');
 const edge = require('selenium-webdriver/edge');
 const path = require('path');
 const fs = require('fs');
@@ -32,6 +32,10 @@ async function captureTestScreenshots() {
 
     console.log('2. 截取文档页面...');
     await driver.get('http://127.0.0.1:3000/documents');
+    await new Promise(r => setTimeout(r, 3000));
+    await driver.executeScript('return document.readyState').then(state => {
+      console.log('   页面状态:', state);
+    });
     await new Promise(r => setTimeout(r, 2000));
     screenshot = await driver.takeScreenshot();
     fs.writeFileSync(path.join(screenshotDir, '02-documents.png'), screenshot, 'base64');
@@ -39,6 +43,10 @@ async function captureTestScreenshots() {
 
     console.log('3. 截取知识图谱页面...');
     await driver.get('http://127.0.0.1:3000/kg');
+    await new Promise(r => setTimeout(r, 3000));
+    await driver.executeScript('return document.readyState').then(state => {
+      console.log('   页面状态:', state);
+    });
     await new Promise(r => setTimeout(r, 2000));
     screenshot = await driver.takeScreenshot();
     fs.writeFileSync(path.join(screenshotDir, '03-knowledge-graph.png'), screenshot, 'base64');
@@ -46,6 +54,10 @@ async function captureTestScreenshots() {
 
     console.log('4. 截取设置页面...');
     await driver.get('http://127.0.0.1:3000/settings');
+    await new Promise(r => setTimeout(r, 3000));
+    await driver.executeScript('return document.readyState').then(state => {
+      console.log('   页面状态:', state);
+    });
     await new Promise(r => setTimeout(r, 2000));
     screenshot = await driver.takeScreenshot();
     fs.writeFileSync(path.join(screenshotDir, '04-settings.png'), screenshot, 'base64');

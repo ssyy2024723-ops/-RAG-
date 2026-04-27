@@ -50,7 +50,7 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
     setGraphNotice,
   } = useAppContext();
 
-  const [activeDrawer, setActiveDrawer] = useState("");
+  const [activeDrawer, setActiveDrawer] = useState(initialDrawer || "");
   const [mobilePanel, setMobilePanel] = useState("");
   const [workspaceDocSearch, setWorkspaceDocSearch] = useState("");
   const [workspaceDocStatusFilter, setWorkspaceDocStatusFilter] = useState("all");

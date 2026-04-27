@@ -8,7 +8,7 @@ export const STORAGE_KEYS = {
 
 export const DEFAULT_SETTINGS = {
   apiBase: process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000/api/v1",
-  llmModel: "deepseek",
+  llmModel: "anthropic/claude-opus-4-7",
   llmApiBase: "",
   llmApiKey: "",
   embeddingModel: "BAAI/bge-m3",

@@ -153,23 +153,26 @@ class LlmService:
     def _resolve_model_name(self, model_name: str, api_base: str) -> str:
         normalized = (model_name or "").strip()
         api_base_lower = api_base.lower()
+        
+        # If no model name provided, use default based on API base
         if not normalized:
-            if "siliconflow" in api_base_lower:
-                return "deepseek-ai/DeepSeek-V3"
-            return "deepseek-chat" if "deepseek" in api_base_lower else "fake-llm-v1"
-
-        if "siliconflow" in api_base_lower:
-            aliases = {
-                "deepseek": "deepseek-ai/DeepSeek-V3",
-                "deepseek-chat": "deepseek-ai/DeepSeek-V3",
-                "deepseek-reasoner": "deepseek-ai/DeepSeek-R1",
-            }
-        else:
-            aliases = {
-                "deepseek": "deepseek-chat",
-                "deepseek-chat": "deepseek-chat",
-                "deepseek-reasoner": "deepseek-reasoner",
-            }
+            if "anthropic" in api_base_lower or "claude" in api_base_lower:
+                return "anthropic/claude-opus-4-7"
+            return "fake-llm-v1"
+        
+        # For fully qualified model names (containing '/'), pass through as-is
+        if "/" in normalized:
+            return normalized
+        
+        # Handle short aliases for common models
+        aliases = {
+            "claude": "anthropic/claude-opus-4-7",
+            "opus": "anthropic/claude-opus-4-7",
+            "claude-opus": "anthropic/claude-opus-4-7",
+            "claude-opus-4": "anthropic/claude-opus-4-7",
+            "sonnet": "anthropic/claude-sonnet-4-20250514",
+            "claude-sonnet": "anthropic/claude-sonnet-4-20250514",
+        }
         return aliases.get(normalized.lower(), normalized)
 
     def _chat_endpoint(self, api_base: str) -> str:

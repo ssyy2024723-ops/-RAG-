@@ -25,7 +25,7 @@ class Settings(BaseSettings):
         default_factory=lambda: ["http://127.0.0.1:3000", "http://localhost:3000"]
     )
     default_collection: str = "global"
-    default_llm_model: str = "deepseek"
+    default_llm_model: str = "anthropic/claude-opus-4-7"
     llm_api_base: str = "https://api.example.com/v1"
     llm_api_key: str | None = None
     llm_allow_fake_fallback: bool = True

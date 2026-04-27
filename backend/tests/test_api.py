@@ -119,7 +119,7 @@ def test_settings_endpoint_requires_admin() -> None:
         response = client.get("/api/v1/settings/models")
         assert response.status_code == 200
         data = response.json()
-        assert data["llm_model"] == "deepseek"
+        assert data["llm_model"] == "anthropic/claude-opus-4-7"
         assert data["llm_api_base"] == "https://api.deepseek.com/v1"
         assert data["llm_api_key"] is None
         assert data["embedding_model"] == "BAAI/bge-m3"
@@ -142,7 +142,7 @@ def test_settings_endpoint_requires_admin() -> None:
         unauthorized = client.put(
             "/api/v1/settings/models",
             json={
-                "llm_model": "deepseek",
+                "llm_model": "anthropic/claude-opus-4-7",
                 "llm_api_base": "https://api.deepseek.com/v1",
                 "llm_api_key": "secret-llm",
                 "embedding_model": "BAAI/bge-m3",
@@ -181,7 +181,7 @@ def test_admin_settings_include_model_connection_fields_and_public_get_redacts_k
             "/api/v1/settings/models",
             headers=admin_headers,
             json={
-                "llm_model": "deepseek-chat",
+                "llm_model": "anthropic/claude-opus-4-7",
                 "llm_api_base": "https://llm.example.com/v1",
                 "llm_api_key": "llm-secret",
                 "embedding_model": "bge-m3-custom",
@@ -291,7 +291,7 @@ def test_settings_endpoint_supports_lightrag_query_mode() -> None:
             "/api/v1/settings/models",
             headers=admin_headers,
             json={
-                "llm_model": "deepseek",
+                "llm_model": "anthropic/claude-opus-4-7",
                 "embedding_model": "BAAI/bge-m3",
                 "rerank_model": "Qwen/Qwen3-Reranker-8B",
                 "parser": "basic",
@@ -336,7 +336,7 @@ def test_document_flow_and_chat() -> None:
             "/api/v1/settings/models",
             headers=admin_headers,
             json={
-                "llm_model": "deepseek",
+                "llm_model": "anthropic/claude-opus-4-7",
                 "embedding_model": "BAAI/bge-m3",
                 "rerank_model": "Qwen/Qwen3-Reranker-8B",
                 "parser": "basic",
@@ -752,7 +752,7 @@ def test_lightrag_graph_endpoints_are_document_scoped_and_chat_returns_focus_ent
             "/api/v1/settings/models",
             headers=admin_headers,
             json={
-                "llm_model": "deepseek",
+                "llm_model": "anthropic/claude-opus-4-7",
                 "embedding_model": "BAAI/bge-m3",
                 "rerank_model": "Qwen/Qwen3-Reranker-8B",
                 "parser": "basic",
@@ -963,7 +963,7 @@ def test_chat_runtime_graph_relation_enhancement_returns_display_labels(monkeypa
             graph=graph,
             question="Who stays around Wang Jianchuan, and what are their relationships?",
             answer="Liu Yi is central to Wang Jianchuan, and A Dong helps in the shop.",
-            model_name="deepseek",
+            model_name="anthropic/claude-opus-4-7",
             focus_entity_label="Wang Jianchuan",
         )
 
@@ -1006,7 +1006,7 @@ def test_chat_runtime_graph_relation_heuristics_ignore_global_answer_text(monkey
             graph=graph,
             question="\u738b\u5efa\u5ddd\u8eab\u8fb9\u90fd\u6709\u8c01\uff1f\u4ed6\u4eec\u662f\u4ec0\u4e48\u5173\u7cfb\uff1f",
             answer="\u5218\u6bc5\u548c\u8001\u5a18\u662f\u6bcd\u5b50\uff0c\u8fd9\u91cc\u7684\u56de\u7b54\u91cc\u53cd\u590d\u51fa\u73b0\u5bb6\u5ead\u5173\u7cfb\u5b57\u6837\u3002",
-            model_name="deepseek",
+            model_name="anthropic/claude-opus-4-7",
             focus_entity_label="Wang Jianchuan",
         )
 
@@ -1047,7 +1047,7 @@ def test_chat_runtime_graph_prefers_relation_type_for_non_person_edges(monkeypat
             graph=graph,
             question="\u738b\u5efa\u5ddd\u8eab\u8fb9\u90fd\u6709\u8c01\uff1f\u4ed6\u4eec\u662f\u4ec0\u4e48\u5173\u7cfb\uff1f",
             answer="\u56de\u7b54\u91cc\u53ef\u80fd\u63d0\u5230\u5218\u6bc5\u662f\u4f34\u4fa3\uff0c\u4f46\u4e0d\u5e94\u8be5\u628a\u57ce\u5e02\u8fb9\u8bbe\u6210\u4f34\u4fa3\u5173\u7cfb\u3002",
-            model_name="deepseek",
+            model_name="anthropic/claude-opus-4-7",
             focus_entity_label="Wang Jianchuan",
         )
 
@@ -1272,7 +1272,7 @@ def test_chat_uses_server_side_deepseek_credentials(monkeypatch) -> None:
         def post(self, url: str, headers: dict[str, str], json: dict[str, object]) -> FakeResponse:
             assert url == "https://api.deepseek.com/v1/chat/completions"
             assert headers["Authorization"] == "Bearer test-deepseek-key"
-            assert json["model"] == "deepseek-chat"
+            assert json["model"] == "anthropic/claude-opus-4-7"
             assert isinstance(json["messages"], list)
             assert "Retrieved context:" in str(json["messages"][1]["content"])
             return FakeResponse()
@@ -1313,7 +1313,7 @@ def test_chat_uses_server_side_deepseek_credentials(monkeypatch) -> None:
                 headers=admin_headers,
                 json={
                     "question": "What does DeepSeek use to answer?",
-                    "model": "deepseek",
+                    "model": "anthropic/claude-opus-4-7",
                     "selected_documents": [document_id],
                     "collection": "private",
                 },
@@ -1321,7 +1321,7 @@ def test_chat_uses_server_side_deepseek_credentials(monkeypatch) -> None:
             assert chat.status_code == 200
             data = chat.json()
             assert data["answer"] == "DeepSeek synthetic answer"
-            assert data["applied_settings"]["llm_model"] == "deepseek"
+            assert data["applied_settings"]["llm_model"] == "anthropic/claude-opus-4-7"
     finally:
         os.environ["EKG_LLM_API_KEY"] = ""
         os.environ["EKG_LLM_ALLOW_FAKE_FALLBACK"] = "true"
@@ -1390,7 +1390,7 @@ def test_llm_service_retries_on_rate_limit(monkeypatch) -> None:
 
         answer = LlmService().complete(
             messages=[{"role": "user", "content": "hello"}],
-            model_name="deepseek",
+            model_name="anthropic/claude-opus-4-7",
         )
         assert answer == "Retried answer"
         assert len(attempts) == 3
@@ -1430,7 +1430,7 @@ def test_chat_uses_siliconflow_alias_for_deepseek(monkeypatch) -> None:
         def post(self, url: str, headers: dict[str, str], json: dict[str, object]) -> FakeResponse:
             assert url == "https://api.siliconflow.cn/v1/chat/completions"
             assert headers["Authorization"] == "Bearer test-siliconflow-key"
-            assert json["model"] == "deepseek-ai/DeepSeek-V3"
+            assert json["model"] == "anthropic/claude-opus-4-7"
             assert isinstance(json["messages"], list)
             assert "Retrieved context:" in str(json["messages"][1]["content"])
             return FakeResponse()
@@ -1472,7 +1472,7 @@ def test_chat_uses_siliconflow_alias_for_deepseek(monkeypatch) -> None:
                 headers=admin_headers,
                 json={
                     "question": "What serves grounded answers here?",
-                    "model": "deepseek",
+                    "model": "anthropic/claude-opus-4-7",
                     "selected_documents": [document_id],
                     "collection": "private",
                 },
@@ -1480,7 +1480,7 @@ def test_chat_uses_siliconflow_alias_for_deepseek(monkeypatch) -> None:
             assert chat.status_code == 200
             data = chat.json()
             assert data["answer"] == "SiliconFlow synthetic answer"
-            assert data["applied_settings"]["llm_model"] == "deepseek"
+            assert data["applied_settings"]["llm_model"] == "anthropic/claude-opus-4-7"
     finally:
         os.environ["EKG_LLM_API_BASE"] = "https://api.deepseek.com/v1"
         os.environ["EKG_LLM_API_KEY"] = ""
@@ -1677,7 +1677,7 @@ def test_lightrag_query_reports_reprocess_required_on_embedding_dim_mismatch(mon
                 question="test",
                 documents=[document],
                 effective_settings=RuntimeSettingsSnapshot(
-                    llm_model="deepseek",
+                    llm_model="anthropic/claude-opus-4-7",
                     embedding_model="BAAI/bge-m3",
                     rerank_model="Qwen/Qwen3-Reranker-8B",
                     parser="docling",
