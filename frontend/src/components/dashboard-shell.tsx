@@ -135,7 +135,7 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
             <div className="account-menu">
               {accountPopoverOpen ? (
                 <button
-                  className="account-popover-backdrop"
+                  className="account-backdrop"
                   type="button"
                   aria-label="关闭账户菜单"
                   onClick={() => setAccountPopoverOpen(false)}
@@ -143,9 +143,11 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
               ) : null}
 
               <button
-                className={`account-trigger ${accountPopoverOpen ? "is-open" : ""}`}
+                className="account-trigger"
                 type="button"
-                onClick={() => setAccountPopoverOpen((open) => !open)}
+                data-testid="account-trigger"
+                aria-label={accountPopoverOpen ? "关闭账户菜单" : "打开账户菜单"}
+                onClick={() => setAccountPopoverOpen((current) => !current)}
               >
                 <span className="account-trigger-avatar">{accountInitial}</span>
                 <span className="account-trigger-copy">
@@ -178,6 +180,7 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
                     <button
                       className="button button-primary"
                       type="button"
+                      data-testid="login-button"
                       onClick={() => {
                         setAccountPopoverOpen(false);
                         setAuthModalOpen(true);
@@ -352,6 +355,7 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
             <span>用户名</span>
             <input
               type="text"
+              data-testid="username-input"
               value={authForm.username}
               onChange={(event) =>
                 setAuthForm((current) => ({ ...current, username: event.target.value }))
@@ -364,6 +368,7 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
             <span>密码</span>
             <input
               type="password"
+              data-testid="password-input"
               value={authForm.password}
               onChange={(event) =>
                 setAuthForm((current) => ({ ...current, password: event.target.value }))
@@ -382,7 +387,12 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
             >
               关闭
             </button>
-            <button className="button button-primary" type="submit" disabled={authBusy}>
+            <button 
+              className="button button-primary" 
+              type="submit" 
+              data-testid="login-submit"
+              disabled={authBusy}
+            >
               {authBusy ? "登录中..." : "登录"}
             </button>
           </div>

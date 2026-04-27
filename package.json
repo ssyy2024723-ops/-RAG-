@@ -1,0 +1,13 @@
+{
+  "scripts": {
+    "test": "node tests/run-all-tests.js",
+    "test:api": "node tests/run-api-tests.js",
+    "test:e2e": "node tests/run-e2e-tests.js"
+  },
+  "dependencies": {
+    "chromedriver": "^148.0.0",
+    "edgedriver": "^6.3.0",
+    "form-data": "^4.0.5",
+    "selenium-webdriver": "^4.43.0"
+  }
+}

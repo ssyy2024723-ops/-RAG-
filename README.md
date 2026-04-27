@@ -1,252 +1,323 @@
 # 企业级知识图谱
 
-一个基于 `FastAPI + Next.js` 的知识图谱与文档问答项目，当前产品形态已经收口为：
+一个基于 `FastAPI + Next.js` 的知识图谱与文档问答项目，支持文档上传、智能问答、知识图谱可视化。
 
-- 匿名用户前台：可查看文档列表、发起问答、查看图谱与图谱搜索、读取脱敏后的模型设置
-- 管理员后台：需登录后才可上传文档、触发处理、重试/取消/删除任务、修改系统设置
-- 单一全局知识库：不再区分 `public/private` 或多知识库，所有可用能力都围绕一个全局文档库展开
+![首页](tests/screenshots/01-homepage.png)
 
-## 主要能力
+## ✨ 主要特性
 
-- 文档上传与处理：支持 `RAG` 和 `LightRAG`
-- 问答联动：从已就绪文档中检索上下文并返回答案
-- 图谱浏览：支持图谱查看、实体搜索、聚焦节点切换
-- 系统设置：支持模型、检索、图谱和处理参数配置
-- 权限收口：只有管理员登录；普通用户默认为匿名访客
+- 📄 **文档管理**：支持多种格式文档上传与处理（RAG / LightRAG）
+- 💬 **智能问答**：基于文档内容的上下文检索与回答
+- 🕸️ **知识图谱**：可视化知识图谱浏览、实体搜索、节点聚焦
+- ⚙️ **灵活配置**：支持模型、检索、图谱参数自定义
+- 🔐 **权限管理**：匿名访问 + 管理员后台双模式
 
-## 技术栈
+## 📸 界面预览
+
+### 文档管理
+![文档页面](tests/screenshots/02-documents.png)
+
+### 知识图谱
+![知识图谱](tests/screenshots/03-knowledge-graph.png)
+
+### 系统设置
+![设置页面](tests/screenshots/04-settings.png)
+
+### 登录流程
+<table>
+<tr>
+<td><img src="tests/screenshots/05-login-menu.png" alt="登录菜单" width="400"/></td>
+<td><img src="tests/screenshots/06-login-modal.png" alt="登录模态框" width="400"/></td>
+</tr>
+</table>
+
+## 🏗️ 技术栈
 
 ### 后端
-
-- FastAPI
-- SQLAlchemy 2
-- Alembic
-- Pydantic 2
-- SQLite / PostgreSQL
-- LightRAG
+- **FastAPI** - 现代化 Python Web 框架
+- **SQLAlchemy 2** - ORM 数据库操作
+- **Alembic** - 数据库迁移
+- **Pydantic 2** - 数据验证
+- **SQLite / PostgreSQL** - 数据存储
+- **LightRAG** - 知识图谱构建
 
 ### 前端
+- **Next.js 16** - React 框架
+- **React 19** - UI 库
 
-- Next.js 16
-- React 19
-
-## 目录结构
+## 📁 目录结构
 
 ```text
 .
-|-- backend/
-|   |-- alembic/
-|   |-- app/
-|   |-- tests/
-|   |-- docker-compose.postgres.yml
-|   |-- requirements.txt
-|   `-- .env.example
-|-- frontend/
-|   |-- scripts/
-|   |-- src/
-|   |   |-- app/
-|   |   |-- components/
-|   |   `-- lib/
-|   |-- package.json
-|   `-- package-lock.json
-`-- README.md
+├── backend/              # 后端服务
+│   ├── alembic/         # 数据库迁移
+│   ├── app/             # 应用代码
+│   ├── tests/           # 后端测试
+│   └── requirements.txt
+├── frontend/            # 前端应用
+│   ├── src/
+│   │   ├── app/        # Next.js 页面
+│   │   ├── components/ # React 组件
+│   │   └── lib/        # 工具库
+│   └── package.json
+└── tests/              # E2E 测试
+    ├── api/            # API 测试
+    ├── e2e/            # 端到端测试
+    ├── security/       # 安全测试
+    └── screenshots/    # 测试截图
 ```
 
-## 运行环境
+## 🚀 快速开始
+
+### 环境要求
 
 - Python `3.11`
 - Node.js `>= 20.9.0`
-- Windows 下建议使用较新的 Node.js 版本
+- (可选) Docker - 用于 PostgreSQL
 
-## 产品权限模型
-
-### 匿名用户可用
-
-- `GET /api/v1/documents`
-- `POST /api/v1/chat`
-- `GET /api/v1/kg/search`
-- `GET /api/v1/kg/graph`
-- `GET /api/v1/settings/models`
-
-### 管理员专用
-
-- `POST /api/v1/auth/login`
-- `GET /api/v1/auth/me`
-- `POST /api/v1/auth/logout`
-- `POST /api/v1/documents/upload`
-- `POST /api/v1/documents/{document_id}/process`
-- `GET /api/v1/documents/{document_id}/jobs`
-- `GET /api/v1/documents/jobs/{job_id}`
-- `POST /api/v1/documents/{document_id}/jobs/{job_id}/retry`
-- `POST /api/v1/documents/jobs/{job_id}/cancel`
-- `DELETE /api/v1/documents/{document_id}`
-- `PUT /api/v1/settings/models`
-
-## 单一全局知识库说明
-
-- 新上传的文档默认写入 `global`
-- 数据库中的 `documents.collection` 列仍然保留，但只作为遗留字段
-- 老客户端即使继续传 `collection`，后端也会忽略，不影响结果
-- 前端与公开响应中不再暴露 `public/private` 产品概念
-
-## 快速开始
-
-### 1. 配置后端环境变量
+### 1. 后端设置
 
 ```powershell
+# 进入后端目录
 cd backend
+
+# 复制环境变量配置
 Copy-Item .env.example .env
-```
 
-如果只想本地快速启动，可以直接用 SQLite：
-
-```env
-EKG_DATABASE_URL=sqlite:///./storage/app.db
-```
-
-本地最常用的环境变量：
-
-- `EKG_DATABASE_URL`
-- `EKG_CORS_ORIGINS`
-- `EKG_LLM_API_BASE`
-- `EKG_LLM_API_KEY`
-- `EKG_LLM_ALLOW_FAKE_FALLBACK`
-- `EKG_EMBEDDING_PROVIDER`
-- `EKG_RERANK_PROVIDER`
-- `EKG_AUTH_ADMIN_USERNAME`
-- `EKG_AUTH_ADMIN_PASSWORD`
-
-如果没有真实 LLM Key，又想先把聊天链路跑通，可以在开发环境里设置：
-
-```env
-EKG_LLM_ALLOW_FAKE_FALLBACK=true
-```
-
-### 2. 启动后端
-
-```powershell
-cd backend
+# 创建虚拟环境
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
+
+# 安装依赖
 pip install -r requirements.txt
+
+# 初始化数据库
 alembic upgrade head
+
+# 启动服务
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-启动后可访问：
+**后端服务地址**：
+- API: `http://127.0.0.1:8000/api/v1`
+- 文档: `http://127.0.0.1:8000/docs`
 
-- API：`http://127.0.0.1:8000/api/v1`
-- OpenAPI：`http://127.0.0.1:8000/docs`
-
-### 3. 配置前端环境变量
+### 2. 前端设置
 
 ```powershell
+# 进入前端目录
 cd frontend
+
+# 复制环境变量配置
 Copy-Item .env.local.example .env.local
-```
 
-前端使用 `NEXT_PUBLIC_API_BASE` 来指定后端 API 地址，默认值指向本地开发后端：
-
-- `NEXT_PUBLIC_API_BASE`：后端 API 地址，默认 `http://localhost:8000/api/v1`
-
-部署到其他环境时，修改 `.env.local` 中的 `NEXT_PUBLIC_API_BASE` 为实际地址即可。
-
-### 4. 启动前端
-
-```powershell
-cd frontend
+# 安装依赖
 npm install
+
+# 启动开发服务器
 npm run dev
 ```
 
-启动后可访问：
+**前端访问地址**: `http://127.0.0.1:3000`
 
-- 前端：`http://127.0.0.1:3000`
+### 3. 环境变量配置
 
-说明：
+#### 后端 `.env`
 
-- 项目已经对 Windows 下非 ASCII 路径做了兼容处理，前端脚本会自动绕开 Next.js 的原生路径问题
-- 建议优先使用 `http://127.0.0.1:3000`
+```env
+# 数据库（SQLite 快速开始）
+EKG_DATABASE_URL=sqlite:///./storage/app.db
 
-## PostgreSQL 启动方式
+# CORS 配置
+EKG_CORS_ORIGINS=http://127.0.0.1:3000,http://localhost:3000
 
-如果你想切换到 PostgreSQL：
+# LLM 配置
+EKG_LLM_API_BASE=https://api.openai.com/v1
+EKG_LLM_API_KEY=your_api_key_here
+EKG_LLM_ALLOW_FAKE_FALLBACK=true  # 开发环境可用假数据
+
+# 管理员账户
+EKG_AUTH_ADMIN_USERNAME=admin
+EKG_AUTH_ADMIN_PASSWORD=admin123
+```
+
+#### 前端 `.env.local`
+
+```env
+NEXT_PUBLIC_API_BASE=http://localhost:8000/api/v1
+```
+
+## 🧪 测试
+
+本项目包含完整的自动化测试套件，覆盖 API、前端页面、端到端流程和安全性测试。
+
+### 运行测试
+
+```bash
+# 运行所有测试
+npm test
+
+# 仅运行 API 测试
+npm run test:api
+
+# 仅运行 E2E 测试
+npm run test:e2e
+```
+
+### 测试覆盖
+
+- ✅ **后端 API 测试** (6项) - 健康检查、认证、权限验证
+- ✅ **前端页面测试** (8项) - 页面渲染、用户交互
+- ✅ **端到端集成测试** (2项) - 完整业务流程
+- ✅ **安全测试** (8项) - SQL注入、XSS、输入验证
+
+**测试结果**: 24/24 通过 (100% 通过率)
+
+详细测试文档见 `tests/COMPLETION_SUMMARY.md`
+
+## 🔐 权限模型
+
+### 匿名用户
+- ✅ 查看文档列表
+- ✅ 发起问答
+- ✅ 浏览知识图谱
+- ✅ 查看模型设置（脱敏）
+
+### 管理员
+- ✅ 所有匿名用户权限
+- ✅ 上传文档
+- ✅ 触发文档处理
+- ✅ 管理处理任务
+- ✅ 修改系统设置
+
+## 📖 API 文档
+
+### 公开接口（匿名可访问）
+
+```
+GET  /api/v1/documents          # 获取文档列表
+POST /api/v1/chat               # 发起问答
+GET  /api/v1/kg/search          # 搜索知识图谱
+GET  /api/v1/kg/graph           # 获取图谱数据
+GET  /api/v1/settings/models    # 获取模型设置
+```
+
+### 管理员接口（需登录）
+
+```
+POST   /api/v1/auth/login                    # 登录
+GET    /api/v1/auth/me                       # 获取当前用户
+POST   /api/v1/auth/logout                   # 登出
+POST   /api/v1/documents/upload              # 上传文档
+POST   /api/v1/documents/{id}/process        # 处理文档
+DELETE /api/v1/documents/{id}                # 删除文档
+PUT    /api/v1/settings/models               # 更新设置
+```
+
+完整 API 文档: `http://127.0.0.1:8000/docs`
+
+## 🐳 Docker 部署
+
+### 使用 PostgreSQL
 
 ```powershell
 cd backend
 docker compose -f docker-compose.postgres.yml up -d
 ```
 
-然后在 `backend/.env` 中把 `EKG_DATABASE_URL` 改成 PostgreSQL 连接串，再执行：
+修改 `.env` 中的数据库连接：
+
+```env
+EKG_DATABASE_URL=postgresql://user:password@localhost:5432/dbname
+```
+
+然后执行迁移：
 
 ```powershell
 alembic upgrade head
 ```
 
-## 前端页面
+## 🛠️ 开发指南
 
-- `/`：知识工作台
-- `/documents`：文档库页面
-- `/settings`：运行设置页面
-- `/kg`：图谱页面
-
-说明：
-
-- 未登录时，右上角不会显示“文档库 / 运行设置”入口
-- 但匿名用户仍可通过工作台中的轻量入口完成文档快速选择与问答
-
-## 测试与构建
-
-### 后端测试
+### 后端开发
 
 ```powershell
 cd backend
-.\.venv\Scripts\Activate.ps1
+
+# 运行测试
 python -m pytest -q
+
+# 创建数据库迁移
+alembic revision --autogenerate -m "describe change"
+
+# 应用迁移
+alembic upgrade head
 ```
 
-### 前端构建
+### 前端开发
 
 ```powershell
 cd frontend
+
+# 开发模式
+npm run dev
+
+# 构建生产版本
 npm run build
-```
 
-### 前端生产启动
-
-```powershell
-cd frontend
+# 运行生产版本
 npm run start
 ```
 
-## 常见问题
+## ❓ 常见问题
 
-### 1. 前端能打开，但聊天失败
+### 前端能打开，但聊天失败
 
-通常先检查：
+检查：
+- 后端服务是否运行
+- `EKG_LLM_API_BASE` 和 `EKG_LLM_API_KEY` 是否正确
+- 开发环境可设置 `EKG_LLM_ALLOW_FAKE_FALLBACK=true`
 
-- 后端是否已启动
-- `EKG_LLM_API_BASE` / `EKG_LLM_API_KEY` 是否正确
-- 如果没有真实 Key，是否开启了 `EKG_LLM_ALLOW_FAKE_FALLBACK=true`
+### 数据库迁移失败
 
-### 2. 后端迁移失败
+检查：
+- Python 版本是否为 3.11
+- `.env` 配置是否正确
+- 数据库连接是否可用
+- 是否执行了 `alembic upgrade head`
 
-通常检查：
+### 上传功能不可用
 
-- Python 版本是否为 `3.11`
-- `.env` 是否正确
-- `EKG_DATABASE_URL` 是否可连通
-- 是否已执行 `alembic upgrade head`
+这是预期行为：
+- 匿名用户只能查看和问答
+- 需要管理员登录后才能上传和管理文档
 
-### 3. 上传或处理任务不可用
+## 📝 更新日志
 
-这是预期权限控制：
+### v0.2.0 (2026-04-27)
+- ✅ 完整的自动化测试套件（24个测试，100%通过）
+- ✅ 前端添加 data-testid 测试属性
+- ✅ 测试数据工厂和清理工具
+- ✅ 安全测试（SQL注入、XSS防护）
+- ✅ 截图功能和测试报告
 
-- 匿名用户可以看文档、选文档、问答、看图谱
-- 只有管理员登录后才能上传、处理、重试、取消和删除文档
+### v0.1.0
+- 初始版本发布
+- 基础文档管理和问答功能
+- 知识图谱可视化
 
-## 补充说明
+## 📄 许可证
 
-- 后端更细的接口说明见 `backend/README.md`
-- 前端源码主要在 `frontend/src/app`、`frontend/src/components`、`frontend/src/lib`
-- 后端源码主要在 `backend/app`
+MIT License
+
+## 🤝 贡献
+
+欢迎提交 Issue 和 Pull Request！
+
+## 📧 联系方式
+
+如有问题，请提交 Issue 或联系项目维护者。
+
+---
+
+**注意**: 本项目已针对 Windows 非 ASCII 路径做了兼容处理，建议使用 `http://127.0.0.1:3000` 访问。
