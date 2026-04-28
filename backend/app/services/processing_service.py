@@ -25,7 +25,8 @@ from app.schemas.document import (
     resolve_job_progress_message,
 )
 from app.schemas.settings import RuntimeSettingsSnapshot, redact_sensitive_settings
-from app.services.embedding_service import EmbeddingService, merge_embedding_into_metadata
+from app.services.embedding_service import EmbeddingService
+from app.services.milvus_service import get_milvus_service
 from app.services.lightrag_service import LightRagProgressUpdate, LightRagService
 from app.services.parser_service import ParsedPage, ParserService
 from app.services.settings_service import SettingsService
@@ -813,13 +814,9 @@ class ProcessingService:
                                     "start": start,
                                     "end": end,
                                     "parser": applied_settings["parser"],
-                                    "embedding_model": applied_settings["embedding_model"],
-                                    "rerank_model": applied_settings["rerank_model"],
-                                    "retrieval_mode": applied_settings["retrieval_mode"],
                                     "chunk_size": chunk_size,
                                     "chunk_overlap": overlap,
                                     "chunk_unit": chunk_unit,
-                                    "embedding_dimension": applied_settings["embedding_dimension"],
                                 },
                                 ensure_ascii=False,
                             ),
@@ -847,13 +844,9 @@ class ProcessingService:
                     {
                         "page_no": 1,
                         "parser": applied_settings["parser"],
-                        "embedding_model": applied_settings["embedding_model"],
-                        "rerank_model": applied_settings["rerank_model"],
-                        "retrieval_mode": applied_settings["retrieval_mode"],
                         "chunk_size": chunk_size,
                         "chunk_overlap": overlap,
                         "chunk_unit": chunk_unit,
-                        "embedding_dimension": applied_settings["embedding_dimension"],
                     },
                     ensure_ascii=False,
                 ),
@@ -898,8 +891,19 @@ class ProcessingService:
             api_base=str((applied_settings or {}).get("embedding_api_base") or ""),
             api_key=str((applied_settings or {}).get("embedding_api_key") or ""),
         )
-        for chunk, vector in zip(non_empty_chunks, vectors):
-            chunk.metadata_json = merge_embedding_into_metadata(chunk.metadata_json, vector, provider_name)
+
+        milvus = get_milvus_service()
+        dim = len(vectors[0])
+        document_id = non_empty_chunks[0].document_id
+        milvus.delete_by_document(dim=dim, document_id=document_id)
+        milvus.insert(
+            dim=dim,
+            vectors=vectors,
+            vector_ids=[chunk.vector_id for chunk in non_empty_chunks],
+            document_ids=[chunk.document_id for chunk in non_empty_chunks],
+            embedding_model=model_name,
+            embedding_provider=provider_name,
+        )
 
     def _extract_graph(self, document: Document, chunks: list[DocumentChunk]) -> tuple[list[KgEntity], list[KgRelation]]:
         segments = self._collect_graph_segments(chunks)

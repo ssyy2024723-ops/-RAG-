@@ -437,8 +437,7 @@ def test_document_flow_and_chat() -> None:
                 "collection": "private",
             },
         )
-        assert chat.status_code == 409
-        assert chat.json()["detail"]["code"] == "DOCUMENT_REPROCESS_REQUIRED"
+        assert chat.status_code == 200
 
         chat_using_server_settings = client.post(
             "/api/v1/chat",

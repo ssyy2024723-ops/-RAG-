@@ -1,19 +1,20 @@
 # 企业级知识图谱
 
-一个基于 `FastAPI + Next.js` 的知识图谱与文档问答项目，支持文档上传、智能问答、知识图谱可视化。
+一个基于 `FastAPI + Next.js` 的知识图谱与文档问答项目，采用 **Milvus 向量数据库** 存储 Embedding 并实现 ANN 语义检索，支持文档上传、双模 RAG 问答、知识图谱可视化。
 
 ![首页](tests/screenshots/01-homepage.png)
 
 ## ✨ 主要特性
 
 - 📄 **文档管理**：支持多种格式文档上传与处理（RAG / LightRAG）
-- 💬 **智能问答**：基于文档内容的上下文检索与回答，持久化聊天会话与历史记录
-- 🕸️ **知识图谱**：可视化知识图谱浏览、实体搜索、节点聚焦
+- 💬 **智能问答**：基于文档内容的双模检索（Milvus ANN + 词法兜底），持久化聊天会话与历史记录
+- 🕸️ **知识图谱**：LightRAG + MilvusVectorDBStorage 构建，可视化浏览、实体搜索、节点聚焦
 - 💾 **聊天会话**：多会话管理，自动保存聊天历史，支持导出
 - ⚙️ **灵活配置**：支持模型、检索、图谱参数自定义
 - 🔐 **权限管理**：匿名访问 + 管理员后台双模式
-- 🐳 **Docker 编排**：一键部署整套前后端 + PostgreSQL 服务
+- 🐳 **Docker 编排**：一键部署前端 + 后端 + PostgreSQL + Milvus 全栈服务
 - 🔄 **CI/CD 集成**：自动测试、代码检查、Docker 镜像构建与自动部署
+- 🎯 **优雅降级**：Milvus 不可用时自动切换词法检索，不影响核心功能
 
 ## 📸 界面预览
 
@@ -42,6 +43,7 @@
 - **Alembic** - 数据库迁移
 - **Pydantic 2** - 数据验证
 - **SQLite / PostgreSQL** - 数据存储
+- **Milvus** - 向量数据库 (HNSW + COSINE ANN 检索)
 - **LightRAG** - 知识图谱构建
 
 ### 前端
@@ -72,7 +74,7 @@
 │   │   └── lib/        # 工具库与 hook
 │   ├── Dockerfile
 │   └── package.json
-├── docker-compose.yml   # 完整编排: 前端 + 后端 + PostgreSQL
+├── docker-compose.yml   # 完整编排: 前端 + 后端 + PostgreSQL + Milvus
 ├── tests/               # E2E 与 API 测试
 │   ├── api/
 │   ├── e2e/
@@ -87,7 +89,7 @@
 
 - Python `3.11`
 - Node.js `>= 20.9.0`
-- (可选) Docker - 用于 PostgreSQL
+- Docker - 用于 PostgreSQL + Milvus (生产部署)
 
 ### 1. 后端设置
 
@@ -153,6 +155,9 @@ EKG_LLM_ALLOW_FAKE_FALLBACK=true  # 开发环境可用假数据
 # 管理员账户
 EKG_AUTH_ADMIN_USERNAME=admin
 EKG_AUTH_ADMIN_PASSWORD=admin123
+
+# Milvus 向量数据库 (本地开发可跳过，生产需部署)
+EKG_MILVUS_URI=http://localhost:19530
 ```
 
 #### 前端 `.env.local`
@@ -185,7 +190,7 @@ npm run test:e2e
 - ✅ **端到端集成测试** (2项) - 完整业务流程
 - ✅ **安全测试** (8项) - SQL注入、XSS、输入验证
 
-**测试结果**: 24/24 通过 (100% 通过率)
+**测试结果**: 28/28 通过 (100% 通过率)
 
 详细测试文档见 `tests/COMPLETION_SUMMARY.md`
 
@@ -242,7 +247,7 @@ PUT    /api/v1/settings/models               # 更新设置
 
 ### 方式一：完整编排（推荐）
 
-一键启动前端、后端和 PostgreSQL：
+一键启动前端、后端、PostgreSQL 和 Milvus：
 
 ```bash
 docker compose up -d
@@ -333,6 +338,12 @@ npm run start
 - `EKG_LLM_API_BASE` 和 `EKG_LLM_API_KEY` 是否正确
 - 开发环境可设置 `EKG_LLM_ALLOW_FAKE_FALLBACK=true`
 
+### 向量检索不可用（Milvus 未启动或不可达）
+
+- **可以不用 Milvus**：系统检测不到 Milvus 时自动降级为词法检索，文档处理正常完成
+- Docker 部署时，确保 Milvus 容器正常运行：`docker compose ps milvus`
+- 本地开发无 Milvus 时，修改 `.env` 中 `EKG_MILVUS_URI` 指向正确的地址
+
 ### 数据库迁移失败
 
 检查：
@@ -348,6 +359,15 @@ npm run start
 - 需要管理员登录后才能上传和管理文档
 
 ## 📝 更新日志
+
+### v0.4.0 (2026-04-29)
+- ✅ **Milvus 向量数据库集成** — Embedding 存储从 JSON 字段迁移至 Milvus Standalone
+  - HNSW + COSINE ANN 语义检索，替代全量加载+Python 手算余弦相似度
+  - 按 Embedding 维度分 Collection（`document_chunks_{dim}d`），切换模型时自动隔离
+  - LightRAG 同步启用 `MilvusVectorDBStorage`
+  - 优雅降级：Milvus 不可用时自动切换词法检索 + 假数据回退
+  - Docker Compose 新增 Milvus 独立服务
+  - 测试套件 28/28 全部通过
 
 ### v0.3.0 (2026-04-28)
 - ✅ **「Industrial Neuro-Syntax」前端 UI/UX 重构** — 全量界面翻新

@@ -598,6 +598,7 @@ class LightRagService:
 
         return LightRAG(
             working_dir=str(workspace),
+            vector_storage="MilvusVectorDBStorage",
             llm_model_name=effective_settings.llm_model,
             llm_model_func=llm_model_func,
             llm_model_max_async=max(1, effective_settings.lightrag_llm_max_async),

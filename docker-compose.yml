@@ -8,6 +8,34 @@
 
 services:
   # =========================================================
+  # Milvus 向量数据库 (Standalone)
+  # =========================================================
+  milvus:
+    image: milvusdb/milvus:v2.5.1
+    container_name: enterprise-kg-milvus
+    restart: unless-stopped
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      MINIO_ACCESS_KEY: ${MILVUS_MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MILVUS_MINIO_SECRET_KEY:-minioadmin}
+      COMMON_STORAGETYPE: local
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    volumes:
+      - milvus-data:/var/lib/milvus
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - app-network
+
+  # =========================================================
   # PostgreSQL 数据库
   # =========================================================
   postgres:
@@ -48,6 +76,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      milvus:
+        condition: service_healthy
     # 环境变量 - 通过 .env 文件注入
     environment:
       # 数据库连接（使用 Docker 内部网络）
@@ -69,6 +99,8 @@ services:
       EKG_EMBEDDING_PROVIDER: ${EKG_EMBEDDING_PROVIDER:-fake}
       EKG_RERANK_PROVIDER: ${EKG_RERANK_PROVIDER:-fake}
       EKG_SILICONFLOW_API_KEY: ${EKG_SILICONFLOW_API_KEY:-}
+      EKG_MILVUS_URI: ${EKG_MILVUS_URI:-http://milvus:19530}
+      MILVUS_URI: ${MILVUS_URI:-http://milvus:19530}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     volumes:
@@ -118,6 +150,8 @@ services:
 # 持久化卷定义
 # =========================================================
 volumes:
+  milvus-data:
+    name: enterprise-kg-milvus-data
   pgdata:
     name: enterprise-kg-pgdata
   backend-storage:

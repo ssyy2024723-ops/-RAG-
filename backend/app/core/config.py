@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     auth_admin_username: str = "admin"
     auth_admin_password: str = "CHANGE_ME_ADMIN_PASSWORD"
     auth_token_ttl_hours: int = 12
+    milvus_uri: str = "http://localhost:19530"
 
     @field_validator("cors_origins", mode="before")
     @classmethod

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models.document import Document, DocumentChunk
 from app.models.job import ProcessingJob
 from app.models.kg import KgEntity, KgRelation
+from app.services.milvus_service import get_milvus_service
 
 
 class DocumentRepository:
@@ -152,3 +153,4 @@ class DocumentRepository:
         self.db.execute(delete(KgEntity).where(KgEntity.document_id == document.id))
         self.db.execute(delete(ProcessingJob).where(ProcessingJob.document_id == document.id))
         self.db.commit()
+        get_milvus_service().delete_by_document_all(document.id)

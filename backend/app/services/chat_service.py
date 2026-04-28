@@ -2,9 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
-import math
 import re
-from collections import Counter
 from dataclasses import dataclass
 
 from sqlalchemy import select
@@ -20,6 +18,7 @@ from app.services.embedding_service import EmbeddingService
 from app.services.kg_service import KgService
 from app.services.lightrag_service import LightRagChunkHit, LightRagService
 from app.services.llm_service import LlmService
+from app.services.milvus_service import get_milvus_service
 from app.services.rerank_service import RerankService
 from app.services.settings_service import SettingsService
 
@@ -780,24 +779,114 @@ class ChatService:
             return []
 
         document_ids = [document.id for document in documents]
-        chunks = list(self.db.scalars(select(DocumentChunk).where(DocumentChunk.document_id.in_(document_ids))))
-        if not chunks:
+        dim = len(query_embedding) if query_embedding else 0
+
+        milvus = get_milvus_service()
+        provider = self.embedding_service.resolve_provider_name(
+            api_base=effective_settings.embedding_api_base,
+            api_key=effective_settings.embedding_api_key,
+        )
+
+        search_top_k = (
+            effective_settings.rerank_top_n * 3
+            if effective_settings.use_rerank
+            else effective_settings.top_k_chunks * 3
+        )
+
+        milvus_results: list[tuple[str, float]] = []
+        if dim > 0:
+            try:
+                milvus_results = milvus.search(
+                    dim=dim,
+                    query_vector=query_embedding,
+                    document_ids=document_ids,
+                    top_k=search_top_k,
+                    embedding_provider=provider,
+                    embedding_model=effective_settings.embedding_model,
+                )
+            except Exception:
+                milvus_results = []
+
+        if milvus_results:
+            return self._rank_from_milvus_results(
+                question=question,
+                milvus_results=milvus_results,
+                documents=documents,
+                effective_settings=effective_settings,
+            )
+
+        return self._rank_lexical_fallback(question, documents, effective_settings)
+
+    def _rank_from_milvus_results(
+        self,
+        question: str,
+        milvus_results: list[tuple[str, float]],
+        documents: list[Document],
+        effective_settings: RuntimeSettingsSnapshot,
+    ) -> list[RankedChunk]:
+        vector_ids = [vid for vid, _ in milvus_results]
+        chunks = list(
+            self.db.scalars(
+                select(DocumentChunk).where(DocumentChunk.vector_id.in_(vector_ids))
+            )
+        )
+        chunk_by_vector_id = {chunk.vector_id: chunk for chunk in chunks}
+
+        names = {document.id: document.name for document in documents}
+
+        scored: list[RankedChunk] = []
+        for vector_id, milvus_score in milvus_results:
+            chunk = chunk_by_vector_id.get(vector_id)
+            if not chunk:
+                continue
+            lex_score = self._lexical_score(question, chunk.content)
+            final_score = milvus_score * 0.75 + lex_score * 0.25
+            scored.append(
+                RankedChunk(
+                    chunk=chunk,
+                    document_name=names.get(chunk.document_id, chunk.document_id),
+                    score=final_score,
+                )
+            )
+
+        candidate_document_ids = self._select_candidate_document_ids(
+            scored,
+            documents,
+            effective_settings.retrieval_document_count,
+        )
+        if not candidate_document_ids:
             return []
 
-        if query_embedding:
-            chunks = self._filter_compatible_chunks(chunks, query_embedding, effective_settings)
-            if not chunks:
-                return []
+        candidate_set = set(candidate_document_ids)
+        candidate_ranked = [item for item in scored if item.chunk.document_id in candidate_set]
+        candidate_ranked.sort(key=lambda item: item.score, reverse=True)
+        return candidate_ranked[: effective_settings.top_k_chunks]
+
+    def _rank_lexical_fallback(
+        self,
+        question: str,
+        documents: list[Document],
+        effective_settings: RuntimeSettingsSnapshot,
+    ) -> list[RankedChunk]:
+        document_ids = [document.id for document in documents]
+        chunks = list(
+            self.db.scalars(
+                select(DocumentChunk).where(DocumentChunk.document_id.in_(document_ids))
+            )
+        )
+        if not chunks:
+            return []
 
         names = {document.id: document.name for document in documents}
         ranked = [
             RankedChunk(
                 chunk=chunk,
                 document_name=names.get(chunk.document_id, chunk.document_id),
-                score=self._score(question, query_embedding, chunk),
+                score=self._lexical_score(question, chunk.content),
             )
             for chunk in chunks
         ]
+
         candidate_document_ids = self._select_candidate_document_ids(
             ranked,
             documents,
@@ -806,89 +895,10 @@ class ChatService:
         if not candidate_document_ids:
             return []
 
-        candidate_document_set = set(candidate_document_ids)
-        candidate_ranked = [item for item in ranked if item.chunk.document_id in candidate_document_set]
-        positive_ranked = [item for item in candidate_ranked if item.score > 0]
-        if positive_ranked:
-            positive_ranked.sort(key=lambda item: item.score, reverse=True)
-            return positive_ranked[: self._candidate_chunk_limit(effective_settings)]
-
-        document_order = {document_id: index for index, document_id in enumerate(candidate_document_ids)}
-        fallback_ranked = sorted(
-            candidate_ranked,
-            key=lambda item: (
-                document_order.get(item.chunk.document_id, len(candidate_document_ids)),
-                item.chunk.chunk_index,
-            ),
-        )
-        return [
-            RankedChunk(
-                chunk=item.chunk,
-                document_name=item.document_name,
-                score=0.05,
-            )
-            for item in fallback_ranked[: self._candidate_chunk_limit(effective_settings)]
-        ]
-
-    def _filter_compatible_chunks(
-        self,
-        chunks: list[DocumentChunk],
-        query_embedding: list[float],
-        effective_settings: RuntimeSettingsSnapshot,
-    ) -> list[DocumentChunk]:
-        compatible: list[DocumentChunk] = []
-        incompatible_signatures: Counter[str] = Counter()
-        missing_embedding = 0
-        expected_provider = self.embedding_service.resolve_provider_name(
-            api_base=effective_settings.embedding_api_base,
-            api_key=effective_settings.embedding_api_key,
-        )
-        expected_model = effective_settings.embedding_model.strip()
-        expected_dim = len(query_embedding)
-
-        for chunk in chunks:
-            metadata = self._chunk_embedding_metadata(chunk)
-            vector = metadata["embedding"]
-            if not vector:
-                missing_embedding += 1
-                continue
-
-            provider = metadata["provider"] or "unknown"
-            model = metadata["model"] or "unknown"
-            dimensions = len(vector)
-            provider_matches = provider in {"", "unknown", expected_provider}
-            model_matches = model in {"", "unknown", expected_model}
-            dim_matches = dimensions == expected_dim
-
-            if provider_matches and model_matches and dim_matches:
-                compatible.append(chunk)
-                continue
-
-            incompatible_signatures[f"{provider}/{model}/{dimensions}d"] += 1
-
-        if compatible:
-            return compatible
-
-        details: list[str] = []
-        if incompatible_signatures:
-            details.append(
-                "existing chunk embeddings: "
-                + ", ".join(
-                    f"{signature} x{count}" for signature, count in incompatible_signatures.most_common(3)
-                )
-            )
-        if missing_embedding:
-            details.append(f"chunks without embeddings: {missing_embedding}")
-
-        detail_text = "; ".join(details) if details else "existing chunk embeddings are unavailable"
-        raise ServiceError(
-            status_code=409,
-            code="DOCUMENT_REPROCESS_REQUIRED",
-            message=(
-                "Selected documents must be reprocessed before chat. "
-                f"Current embedding expects {expected_provider}/{expected_model}/{expected_dim}d, but {detail_text}."
-            ),
-        )
+        candidate_set = set(candidate_document_ids)
+        candidate_ranked = [item for item in ranked if item.chunk.document_id in candidate_set]
+        candidate_ranked.sort(key=lambda item: item.score, reverse=True)
+        return candidate_ranked[: effective_settings.top_k_chunks]
 
     def _rerank_chunks(
         self,
@@ -1034,72 +1044,12 @@ class ChatService:
         )
         return ranked_documents[0][0] if ranked_documents else None
 
-    def _score(self, question: str, query_embedding: list[float], chunk: DocumentChunk) -> float:
+    def _lexical_score(self, question: str, content: str) -> float:
         question_terms = {term.lower() for term in TOKEN_PATTERN.findall(question)}
-        content_terms = {term.lower() for term in TOKEN_PATTERN.findall(chunk.content)}
-        lexical_score = 0.0 if not question_terms else len(question_terms & content_terms) / len(question_terms)
-
-        chunk_embedding = self._extract_embedding(chunk)
-        if not query_embedding or not chunk_embedding:
-            return lexical_score
-
-        vector_score = self._cosine_similarity(query_embedding, chunk_embedding)
-        return (vector_score * 0.75) + (lexical_score * 0.25)
-
-    def _extract_embedding(self, chunk: DocumentChunk) -> list[float]:
-        if not chunk.metadata_json:
-            return []
-        try:
-            metadata = json.loads(chunk.metadata_json)
-        except json.JSONDecodeError:
-            return []
-        embedding = metadata.get("embedding")
-        if not isinstance(embedding, list):
-            return []
-        return [float(value) for value in embedding]
-
-    def _chunk_embedding_metadata(self, chunk: DocumentChunk) -> dict[str, object]:
-        if not chunk.metadata_json:
-            return {
-                "embedding": [],
-                "provider": "",
-                "model": "",
-            }
-        try:
-            metadata = json.loads(chunk.metadata_json)
-        except json.JSONDecodeError:
-            return {
-                "embedding": [],
-                "provider": "",
-                "model": "",
-            }
-        if not isinstance(metadata, dict):
-            return {
-                "embedding": [],
-                "provider": "",
-                "model": "",
-            }
-
-        embedding = metadata.get("embedding")
-        if not isinstance(embedding, list):
-            embedding = []
-        provider = metadata.get("embedding_provider")
-        model = metadata.get("embedding_model")
-        return {
-            "embedding": [float(value) for value in embedding],
-            "provider": provider.strip().lower() if isinstance(provider, str) else "",
-            "model": model.strip() if isinstance(model, str) else "",
-        }
-
-    def _cosine_similarity(self, left: list[float], right: list[float]) -> float:
-        if not left or not right or len(left) != len(right):
+        if not question_terms:
             return 0.0
-        numerator = sum(a * b for a, b in zip(left, right))
-        left_norm = math.sqrt(sum(a * a for a in left))
-        right_norm = math.sqrt(sum(b * b for b in right))
-        if left_norm == 0 or right_norm == 0:
-            return 0.0
-        return max(0.0, numerator / (left_norm * right_norm))
+        content_terms = {term.lower() for term in TOKEN_PATTERN.findall(content)}
+        return len(question_terms & content_terms) / len(question_terms)
 
     def _truncate(self, value: str, limit: int) -> str:
         clean = " ".join(value.split())
@@ -1133,11 +1083,6 @@ class ChatService:
             return ranked_document_ids[:capped_limit]
 
         return [document.id for document in documents[:capped_limit]]
-
-    def _candidate_chunk_limit(self, effective_settings: RuntimeSettingsSnapshot) -> int:
-        if not effective_settings.use_rerank:
-            return effective_settings.top_k_chunks
-        return max(effective_settings.top_k_chunks, effective_settings.rerank_top_n)
 
     def _validate_query_embedding_dimension(
         self,

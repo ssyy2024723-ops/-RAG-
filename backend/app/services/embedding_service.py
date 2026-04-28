@@ -1,8 +1,5 @@
 from __future__ import annotations
 
-import json
-from typing import Any
-
 import httpx
 
 from app.core.config import get_settings
@@ -180,18 +177,3 @@ class EmbeddingService:
         if not isinstance(embedding, list):
             raise RuntimeError("Embedding vector is missing from response.")
         return [float(value) for value in embedding]
-
-
-def merge_embedding_into_metadata(metadata_json: str | None, embedding: list[float], provider: str) -> str:
-    metadata: dict[str, Any] = {}
-    if metadata_json:
-        try:
-            loaded = json.loads(metadata_json)
-            if isinstance(loaded, dict):
-                metadata = loaded
-        except json.JSONDecodeError:
-            metadata = {}
-    metadata["embedding"] = embedding
-    metadata["embedding_dim"] = len(embedding)
-    metadata["embedding_provider"] = provider
-    return json.dumps(metadata, ensure_ascii=False)
