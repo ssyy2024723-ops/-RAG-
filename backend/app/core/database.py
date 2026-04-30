@@ -6,7 +6,7 @@ from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
-from app.models import AuthSession, Document, DocumentChunk, KgEntity, KgRelation, ProcessingJob, SystemSetting, User
+from app.models import AuthSession, Document, DocumentChunk, DocumentType, KgEntity, KgRelation, ProcessingJob, SystemSetting, User
 from app.models.base import Base
 
 

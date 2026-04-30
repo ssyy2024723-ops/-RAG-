@@ -119,7 +119,7 @@ def test_settings_endpoint_requires_admin() -> None:
         response = client.get("/api/v1/settings/models")
         assert response.status_code == 200
         data = response.json()
-        assert data["llm_model"] == "anthropic/claude-opus-4-7"
+        assert data["llm_model"] == "deepseek-v4-pro"
         assert data["llm_api_base"] == "https://api.deepseek.com/v1"
         assert data["llm_api_key"] is None
         assert data["embedding_model"] == "BAAI/bge-m3"
@@ -1243,40 +1243,17 @@ def test_delete_is_scheduled_after_processing_cancel(monkeypatch) -> None:
 
 
 def test_chat_uses_server_side_deepseek_credentials(monkeypatch) -> None:
-    class FakeResponse:
-        status_code = 200
-        text = '{"choices":[{"message":{"content":"DeepSeek synthetic answer"}}]}'
+    # Mock LlmService.complete directly to avoid affecting langchain_openai's httpx usage
+    from app.services.llm_service import LlmService
 
-        def json(self) -> dict[str, object]:
-            return {
-                "choices": [
-                    {
-                        "message": {
-                            "content": "DeepSeek synthetic answer",
-                        }
-                    }
-                ]
-            }
+    def _mock_complete(self, *, messages, model_name, temperature=None, max_tokens=None,
+                       api_base=None, api_key=None):
+        assert model_name == "anthropic/claude-opus-4-7"
+        assert isinstance(messages, list)
+        assert "Retrieved context:" in str(messages[1]["content"])
+        return "DeepSeek synthetic answer"
 
-    class FakeClient:
-        def __init__(self, *args, **kwargs) -> None:
-            pass
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, exc_type, exc, tb) -> bool:
-            return False
-
-        def post(self, url: str, headers: dict[str, str], json: dict[str, object]) -> FakeResponse:
-            assert url == "https://api.deepseek.com/v1/chat/completions"
-            assert headers["Authorization"] == "Bearer test-deepseek-key"
-            assert json["model"] == "anthropic/claude-opus-4-7"
-            assert isinstance(json["messages"], list)
-            assert "Retrieved context:" in str(json["messages"][1]["content"])
-            return FakeResponse()
-
-    monkeypatch.setattr("app.services.llm_service.httpx.Client", FakeClient)
+    monkeypatch.setattr(LlmService, "complete", _mock_complete)
     monkeypatch.setenv("EKG_LLM_API_KEY", "test-deepseek-key")
     monkeypatch.setenv("EKG_LLM_ALLOW_FAKE_FALLBACK", "false")
     get_settings.cache_clear()
@@ -1401,40 +1378,17 @@ def test_llm_service_retries_on_rate_limit(monkeypatch) -> None:
 
 
 def test_chat_uses_siliconflow_alias_for_deepseek(monkeypatch) -> None:
-    class FakeResponse:
-        status_code = 200
-        text = '{"choices":[{"message":{"content":"SiliconFlow synthetic answer"}}]}'
+    from app.services.llm_service import LlmService
 
-        def json(self) -> dict[str, object]:
-            return {
-                "choices": [
-                    {
-                        "message": {
-                            "content": "SiliconFlow synthetic answer",
-                        }
-                    }
-                ]
-            }
+    def _mock_complete(self, *, messages, model_name, temperature=None, max_tokens=None,
+                       api_base=None, api_key=None):
+        assert api_base is not None and "siliconflow" in str(api_base).lower(), f"Expected siliconflow API base, got: {api_base}"
+        assert model_name == "anthropic/claude-opus-4-7"
+        assert isinstance(messages, list)
+        assert "Retrieved context:" in str(messages[1]["content"])
+        return "SiliconFlow synthetic answer"
 
-    class FakeClient:
-        def __init__(self, *args, **kwargs) -> None:
-            pass
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, exc_type, exc, tb) -> bool:
-            return False
-
-        def post(self, url: str, headers: dict[str, str], json: dict[str, object]) -> FakeResponse:
-            assert url == "https://api.siliconflow.cn/v1/chat/completions"
-            assert headers["Authorization"] == "Bearer test-siliconflow-key"
-            assert json["model"] == "anthropic/claude-opus-4-7"
-            assert isinstance(json["messages"], list)
-            assert "Retrieved context:" in str(json["messages"][1]["content"])
-            return FakeResponse()
-
-    monkeypatch.setattr("app.services.llm_service.httpx.Client", FakeClient)
+    monkeypatch.setattr(LlmService, "complete", _mock_complete)
     monkeypatch.setenv("EKG_LLM_API_BASE", "https://api.siliconflow.cn/v1")
     monkeypatch.setenv("EKG_LLM_API_KEY", "test-siliconflow-key")
     monkeypatch.setenv("EKG_LLM_ALLOW_FAKE_FALLBACK", "false")

@@ -55,6 +55,37 @@ class ProcessingJobSummary(BaseModel):
     applied_settings: dict[str, Any] | None = None
 
 
+class DocumentTypeSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    description: str | None = None
+
+
+class DocumentTypeCreate(BaseModel):
+    name: str
+    description: str | None = None
+
+
+class DocumentTypeUpdate(BaseModel):
+    name: str | None = None
+    description: str | None = None
+
+
+class DocumentTypeResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    description: str | None = None
+    created_at: datetime
+
+
+class DocumentTypeListResponse(BaseModel):
+    items: list[DocumentTypeResponse]
+
+
 class DocumentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -65,6 +96,8 @@ class DocumentResponse(BaseModel):
     status: str
     current_indexing_type: str | None = None
     parser: str
+    document_type_id: str | None = None
+    document_type: DocumentTypeSummary | None = None
     created_at: datetime
     updated_at: datetime
     progress_percent: int | None = None

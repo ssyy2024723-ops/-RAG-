@@ -29,12 +29,14 @@ def upload_documents(
     files: list[UploadFile] = File(...),
     indexing_type: str = Form(default="rag"),
     parser: str = Form(default="docling"),
+    document_type_id: str = Form(default=""),
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ):
     try:
         del indexing_type
-        items = DocumentService(db).upload(files=files, parser=parser)
+        dt_id = document_type_id.strip() or None
+        items = DocumentService(db).upload(files=files, parser=parser, document_type_id=dt_id)
         return items[0] if len(items) == 1 else items
     except ServiceError:
         raise
@@ -47,10 +49,11 @@ def upload_documents(
 def list_documents(
     status: str | None = None,
     name: str | None = None,
+    document_type_id: str | None = None,
     db: Session = Depends(get_db),
 ) -> DocumentListResponse:
     try:
-        return DocumentListResponse(items=DocumentService(db).list_documents(status=status, name=name))
+        return DocumentListResponse(items=DocumentService(db).list_documents(status=status, name=name, document_type_id=document_type_id))
     except ServiceError:
         raise
     except Exception as e:

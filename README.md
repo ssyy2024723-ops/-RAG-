@@ -1,20 +1,23 @@
 # 企业级知识图谱
 
-一个基于 `FastAPI + Next.js` 的知识图谱与文档问答项目，采用 **Milvus 向量数据库** 存储 Embedding 并实现 ANN 语义检索，支持文档上传、双模 RAG 问答、知识图谱可视化。
+一个基于 `FastAPI + Next.js` 的知识图谱与文档问答项目，采用 **Milvus 向量数据库** 存储 Embedding 并实现 ANN 语义检索，集成 **LangGraph Agent** 实现自主工具调用与多轮对话，支持文档上传、双模 RAG 问答、知识图谱可视化。
 
 ![首页](tests/screenshots/01-homepage.png)
 
 ## ✨ 主要特性
 
-- 📄 **文档管理**：支持多种格式文档上传与处理（RAG / LightRAG）
-- 💬 **智能问答**：基于文档内容的双模检索（Milvus ANN + 词法兜底），持久化聊天会话与历史记录
+- 📄 **文档管理**：支持多种格式文档上传与处理（RAG / LightRAG），居中弹窗 + 标签导航（上传 / 文档库 / 分类管理）
+- 🤖 **LangGraph Agent 智能问答**：LLM 自主决策调用工具（知识库搜索 / LightRAG 检索 / 知识图谱查询 / 文档列表），支持多轮对话记忆
+- 💬 **经典 RAG 降级**：LLM API 不可用时自动回退至 ChatService 确定性检索管线
 - 🕸️ **知识图谱**：LightRAG + MilvusVectorDBStorage 构建，可视化浏览、实体搜索、节点聚焦
 - 💾 **聊天会话**：多会话管理，自动保存聊天历史，支持导出
-- ⚙️ **灵活配置**：支持模型、检索、图谱参数自定义
+- ⚙️ **灵活配置**：模型配置分为聊天 Agent / 向量模型 / 重排序模型 / 系统 四个独立卡片，点击弹出 mini-modal 编辑
+- 🎨 **侧边栏导航**：260px IDE 风格垂直导航栏，工作台 / 文档管理 / 系统设置一键切换
 - 🔐 **权限管理**：匿名访问 + 管理员后台双模式
 - 🐳 **Docker 编排**：一键部署前端 + 后端 + PostgreSQL + Milvus 全栈服务
+- 🧪 **Playwright E2E 测试**：16 个浏览器自动化测试覆盖登录、上传、配置、Agent 对话全流程
 - 🔄 **CI/CD 集成**：自动测试、代码检查、Docker 镜像构建与自动部署
-- 🎯 **优雅降级**：Milvus 不可用时自动切换词法检索，不影响核心功能
+- 🎯 **优雅降级**：Milvus 不可用时自动切换词法检索，Agent 异常时自动回退经典管线
 
 ## 📸 界面预览
 
@@ -39,6 +42,8 @@
 
 ### 后端
 - **FastAPI** - 现代化 Python Web 框架
+- **LangGraph** - AI Agent 状态图引擎（LLM 自主决策 + 工具调用）
+- **LangChain-OpenAI** - 统一 LLM 接口（DeepSeek / OpenAI 兼容）
 - **SQLAlchemy 2** - ORM 数据库操作
 - **Alembic** - 数据库迁移
 - **Pydantic 2** - 数据验证
@@ -49,6 +54,32 @@
 ### 前端
 - **Next.js 16** - React 框架
 - **React 19** - UI 库
+- **Playwright** - 浏览器端到端自动化测试
+
+## 🤖 Agent 架构
+
+问答请求经过 **LangGraph Agent** 处理，LLM 自主决策调用哪个工具：
+
+```
+POST /api/v1/chat
+  │
+  ▼
+AgentService.ask()
+  ├─ 检查 LLM API Key 是否配置 → 未配置则降级到 ChatService
+  ├─ 加载已处理文档列表（自动分离 RAG / LightRAG）
+  ├─ 组装 4 个工具，对接真实后端服务
+  │   ├─ search_knowledge_base  → Embedding → Milvus ANN → 词法兜底 → Rerank
+  │   ├─ search_lightrag        → LightRAGService.query_documents()
+  │   ├─ lookup_knowledge_graph → KgService 实体搜索 + BFS 子图
+  │   └─ list_available_documents → Document 仓库
+  │
+  └─ LangGraph 状态图（call_model ⇄ tool_executor → END）
+      ├─ SQLite Checkpointer（thread_id = session_id，多轮记忆）
+      ├─ LLM 调用 3 次重试 + 指数退避
+      └─ recursion_limit = 10（防止无限循环）
+```
+
+**Agent 异常时**自动降级到 `ChatService` 确定性检索管线，确保服务不中断。
 
 ## 📁 目录结构
 
@@ -61,9 +92,17 @@
 ├── backend/             # 后端服务 (FastAPI)
 │   ├── alembic/        # 数据库迁移
 │   ├── app/
+│   │   ├── agent/      # LangGraph Agent 模块
+│   │   │   ├── graph.py        # 状态图引擎（call_model ⇄ tool_executor）
+│   │   │   ├── tools.py        # Tool Factory（4 个工具）
+│   │   │   ├── tool_impls.py   # 真实工具实现（对接后端服务）
+│   │   │   ├── state.py        # AgentState 状态定义
+│   │   │   └── config.py       # Checkpoint 路径配置
 │   │   ├── api/        # API 路由 (chat, sessions, documents, kg, settings, auth)
+│   │   ├── core/       # 配置、数据库、错误处理
 │   │   ├── models/     # 数据模型 (含 ChatSession / ChatMessage)
-│   │   └── schemas/    # Pydantic 校验
+│   │   ├── schemas/    # Pydantic 校验
+│   │   └── services/   # 业务服务（AgentService / ChatService 降级 / KG / LightRAG 等）
 │   ├── Dockerfile
 │   └── requirements.txt
 ├── frontend/            # 前端应用 (Next.js 16 + React 19)
@@ -148,9 +187,13 @@ EKG_DATABASE_URL=sqlite:///./storage/app.db
 EKG_CORS_ORIGINS=http://127.0.0.1:3000,http://localhost:3000
 
 # LLM 配置
-EKG_LLM_API_BASE=https://api.openai.com/v1
+EKG_DEFAULT_LLM_MODEL=deepseek-v4-pro
+EKG_LLM_API_BASE=https://api.deepseek.com/v1
 EKG_LLM_API_KEY=your_api_key_here
 EKG_LLM_ALLOW_FAKE_FALLBACK=true  # 开发环境可用假数据
+
+# Agent 配置
+EKG_AGENT_CHECKPOINT_PATH=./storage/checkpoints.db  # 对话记忆持久化（SQLite）
 
 # 管理员账户
 EKG_AUTH_ADMIN_USERNAME=admin
@@ -173,26 +216,22 @@ NEXT_PUBLIC_API_BASE=http://localhost:8000/api/v1
 ### 运行测试
 
 ```bash
-# 运行所有测试
-npm test
+# 运行所有后端测试
+cd backend
+python -m pytest -q
 
-# 仅运行 API 测试
-npm run test:api
-
-# 仅运行 E2E 测试
-npm run test:e2e
+# 运行前端 Playwright E2E 测试
+cd ..
+npx playwright test --config tests/e2e/playwright.config.js
 ```
 
 ### 测试覆盖
 
-- ✅ **后端 API 测试** (6项) - 健康检查、认证、权限验证
-- ✅ **前端页面测试** (8项) - 页面渲染、用户交互
-- ✅ **端到端集成测试** (2项) - 完整业务流程
-- ✅ **安全测试** (8项) - SQL注入、XSS、输入验证
+- ✅ **后端 API 测试** (28项) — 健康检查、认证、权限验证、文档处理、聊天问答
+- ✅ **前端 Playwright E2E 测试** (16项) — 登录导航、上传处理、模型配置、Agent 对话、清理
+- ✅ **安全测试** (8项) — SQL注入、XSS、输入验证
 
-**测试结果**: 28/28 通过 (100% 通过率)
-
-详细测试文档见 `tests/COMPLETION_SUMMARY.md`
+**测试结果**: 后端 28/28 + 前端 E2E 16/16 = 44/44 (100% 通过率)
 
 ## 🔐 权限模型
 
@@ -359,6 +398,35 @@ npm run start
 - 需要管理员登录后才能上传和管理文档
 
 ## 📝 更新日志
+
+### v0.6.0 (2026-05-01)
+- 🎨 **前端 UI 重构** — 侧边栏导航 + 居中弹窗 + 全中文化
+  - 260px IDE 风格垂直侧边栏替代原顶部工具栏（工作台 / 文档管理 / 系统设置）
+  - 文档管理/系统设置从左右滑入抽屉改为居中自适应弹窗（max-width 1400px）
+  - 弹窗内部标签导航：文档管理（上传 / 文档库 / 分类管理）、系统设置（同步管理 / 模型配置 / 检索配置）
+  - 模型配置重构为 4 个独立区域卡片（聊天 Agent / 向量模型 / 重排序模型 / 系统），点击弹出 mini-modal 编辑
+  - 移除左侧文档工作区，聊天 + 图谱双栏全宽
+  - 全面中文化：~80 处英文标签、表头、按钮、提示文字翻译为中文
+  - `normalizeSettings` 中 `||` 空值回填 Bug 修复（改为 `??`）
+  - `extractApiError` 修复 API 错误对象 `[object Object]` 显示问题
+- 🧪 **Playwright E2E 测试套件** — 16 个 Chromium 浏览器自动化测试
+  - 场景1：登录与导航 (6 tests)
+  - 场景2：上传并处理文档 (2 tests)
+  - 场景3：模型配置验证 + `??` 修复回归 (4 tests)
+  - 场景4：Agent 对话框 (3 tests)
+  - 场景5：清理 (1 test)
+  - 16/16 全部通过
+
+### v0.5.0 (2026-05-01)
+- 🤖 **LangGraph Agent 智能问答引擎** — 替代原确定性 ChatService 检索管线
+  - LLM 自主决策调用 4 个工具（知识库搜索 / LightRAG 检索 / 知识图谱查询 / 文档列表）
+  - SQLite Checkpointer 实现多轮对话记忆（thread_id = session_id）
+  - LLM 调用 3 次重试 + 指数退避，Agent 异常自动降级至 ChatService
+  - `extra_body` 仅 DeepSeek 后端时注入，兼容 OpenAI 等模型
+  - SQLite WAL 模式 + recursion_limit=10 守卫
+  - 嵌入维度校验、LightRAG 文档自动分离、`include_sources` 开关生效
+  - 修复 Checkpoint 清理永久无效、`agent_checkpoint_path` 死配置、KG 单文档局限等 16 项问题
+  - 28/28 测试全部通过，真实 DeepSeek API 端到端验证通过
 
 ### v0.4.0 (2026-04-29)
 - ✅ **Milvus 向量数据库集成** — Embedding 存储从 JSON 字段迁移至 Milvus Standalone

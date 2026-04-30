@@ -1,153 +1,11 @@
 "use client";
 
 import {
-  STATUS_FILTER_OPTIONS,
   formatGraphType,
-  formatIndexingMode,
   formatShortDate,
-  getDocumentStatus,
-  getDocumentStatusText,
-  getStatusTone
 } from "../lib/dashboard";
 import GraphCanvas from "./graph-canvas";
 import { DrawerShell, FeedbackBanner, MessageCard, StatusPill } from "./ui-kit";
-
-function DocumentWorkspaceRail({
-  selectedDocuments,
-  quickDocuments,
-  quickDocumentSearch,
-  setQuickDocumentSearch,
-  quickDocumentStatusFilter,
-  setQuickDocumentStatusFilter,
-  onToggleSessionDocument,
-  onOpenDocumentsDrawer,
-  onRefreshDocuments,
-  documentsBusy
-}) {
-  return (
-    <div className="workspace-rail">
-      <div className="workspace-rail-header">
-        <div>
-          <p className="eyebrow">文档工作区</p>
-          <h3>当前文档范围</h3>
-        </div>
-        <div className="action-row">
-          <button className="button button-primary" type="button" onClick={onOpenDocumentsDrawer}>
-            打开文档库
-          </button>
-          <button className="button button-secondary" type="button" onClick={onRefreshDocuments} disabled={documentsBusy}>
-            {documentsBusy ? "刷新中..." : "刷新"}
-          </button>
-        </div>
-      </div>
-
-      <div className="workspace-rail-block">
-        <label className="field-block">
-          <span>快速搜索</span>
-          <input
-            type="text"
-            value={quickDocumentSearch}
-            onChange={(event) => setQuickDocumentSearch(event.target.value)}
-            placeholder="按名称、类型或解析器筛选"
-          />
-        </label>
-
-        <label className="field-block">
-          <span>状态筛选</span>
-          <select
-            value={quickDocumentStatusFilter}
-            onChange={(event) => setQuickDocumentStatusFilter(event.target.value)}
-          >
-            {STATUS_FILTER_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <div className="workspace-rail-block">
-        <div className="panel-row">
-          <div>
-            <p className="eyebrow">已选文档</p>
-            <h4>会话上下文</h4>
-          </div>
-          <StatusPill tone="neutral">{selectedDocuments.length} 项</StatusPill>
-        </div>
-
-        <div className="doc-card-list">
-          {selectedDocuments.length ? (
-            selectedDocuments.map((document) => (
-              <div key={document.id} className="doc-card-item is-selected">
-                <div>
-                  <strong>{document.name}</strong>
-                  <span>
-                    {formatIndexingMode(document.current_indexing_type) !== "-"
-                      ? formatIndexingMode(document.current_indexing_type)
-                      : document.file_type.toUpperCase()}
-                  </span>
-                </div>
-                <button
-                  className="chip-button"
-                  type="button"
-                  onClick={() => onToggleSessionDocument(document.id)}
-                >
-                  移除
-                </button>
-              </div>
-            ))
-          ) : (
-            <div className="empty-inline">当前会话还没有选择任何可用文档。</div>
-          )}
-        </div>
-      </div>
-
-      <div className="workspace-rail-block">
-        <div className="panel-row">
-          <div>
-            <p className="eyebrow">快速挂载</p>
-            <h4>轻量文档入口</h4>
-          </div>
-          <button className="chip-button" type="button" onClick={onOpenDocumentsDrawer}>
-            全部管理
-          </button>
-        </div>
-
-        <div className="doc-card-list">
-          {quickDocuments.length ? (
-            quickDocuments.map((document) => {
-              const ready = getDocumentStatus(document) === "ready";
-              const checked = selectedDocuments.some((item) => item.id === document.id);
-
-              return (
-                <button
-                  key={document.id}
-                  type="button"
-                  className={`doc-card-item ${checked ? "is-selected" : ""}`}
-                  onClick={() => onToggleSessionDocument(document.id)}
-                  disabled={!ready}
-                >
-                  <div>
-                    <strong>{document.name}</strong>
-                    <span>
-                      {document.file_type.toUpperCase()}，{formatIndexingMode(document.current_indexing_type)}
-                    </span>
-                  </div>
-                  <StatusPill tone={getStatusTone(getDocumentStatus(document))}>
-                    {checked ? "已选" : getDocumentStatusText(document)}
-                  </StatusPill>
-                </button>
-              );
-            })
-          ) : (
-            <div className="empty-inline">没有匹配的文档，试试调整筛选条件。</div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function GraphInspector({
   graphSearch,
@@ -292,18 +150,8 @@ export default function WorkspaceSection({
   onCreateSession,
   onDeleteSession,
   activeSession,
-  selectedDocuments,
   workspaceNotice,
   onClearSession,
-  quickDocuments,
-  quickDocumentSearch,
-  setQuickDocumentSearch,
-  quickDocumentStatusFilter,
-  setQuickDocumentStatusFilter,
-  onToggleSessionDocument,
-  onOpenDocumentsDrawer,
-  onRefreshDocuments,
-  documentsBusy,
   question,
   setQuestion,
   chatBusy,
@@ -327,21 +175,6 @@ export default function WorkspaceSection({
   onOpenMobilePanel,
   onCloseMobilePanel
 }) {
-  const documentRail = (
-    <DocumentWorkspaceRail
-      selectedDocuments={selectedDocuments}
-      quickDocuments={quickDocuments}
-      quickDocumentSearch={quickDocumentSearch}
-      setQuickDocumentSearch={setQuickDocumentSearch}
-      quickDocumentStatusFilter={quickDocumentStatusFilter}
-      setQuickDocumentStatusFilter={setQuickDocumentStatusFilter}
-      onToggleSessionDocument={onToggleSessionDocument}
-      onOpenDocumentsDrawer={onOpenDocumentsDrawer}
-      onRefreshDocuments={onRefreshDocuments}
-      documentsBusy={documentsBusy}
-    />
-  );
-
   const graphInspector = (
     <GraphInspector
       graphSearch={graphSearch}
@@ -364,17 +197,12 @@ export default function WorkspaceSection({
   return (
     <>
       <div className="workspace-mobile-tools">
-        <button className="button button-secondary" type="button" onClick={() => onOpenMobilePanel("documents")}>
-          文档工作区
-        </button>
         <button className="button button-secondary" type="button" onClick={() => onOpenMobilePanel("graph")}>
           图谱检查器
         </button>
       </div>
 
       <section className="workspace-grid">
-        <aside className="workspace-column workspace-doc-column">{documentRail}</aside>
-
         <section className="workspace-column workspace-center-column">
           <div className="session-toolbar">
             <div>
@@ -481,16 +309,6 @@ export default function WorkspaceSection({
 
         <aside className="workspace-column workspace-graph-column">{graphInspector}</aside>
       </section>
-
-      <DrawerShell
-        open={mobilePanel === "documents"}
-        title="文档工作区"
-        side="left"
-        width="medium"
-        onClose={onCloseMobilePanel}
-      >
-        {documentRail}
-      </DrawerShell>
 
       <DrawerShell
         open={mobilePanel === "graph"}

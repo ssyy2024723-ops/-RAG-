@@ -123,7 +123,7 @@ async function executeWithRetry(url, fetchOptions, retries) {
 
       if (!response.ok) {
         const message = extractApiError(data, response.status);
-        const err = new Error(message || 'Request failed');
+        const err = new Error(message || '请求失败');
         err.code = data?.detail?.code || data?.code;
         err.status = response.status;
         throw err;
@@ -193,7 +193,7 @@ export function createCancelSource() {
   const controller = new AbortController();
   return {
     signal: controller.signal,
-    cancel: (reason) => controller.abort(reason || 'Request cancelled'),
+    cancel: (reason) => controller.abort(reason || '请求已取消'),
   };
 }
 

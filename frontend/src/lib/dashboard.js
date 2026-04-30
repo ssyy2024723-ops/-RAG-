@@ -126,7 +126,7 @@ const INDEXING_MODE_LABELS = {
 };
 
 const ROLE_LABELS = {
-  admin: "Admin"
+  admin: "管理员"
 };
 
 export const STATUS_TONES = {
@@ -183,19 +183,19 @@ function normalizeBoolean(value, fallback) {
 
 export function normalizeSettings(value = {}) {
   return {
-    apiBase: normalizeText(value.apiBase || value.api_base) || DEFAULT_SETTINGS.apiBase,
-    llmModel: normalizeText(value.llmModel || value.llm_model) || DEFAULT_SETTINGS.llmModel,
-    llmApiBase: normalizeText(value.llmApiBase || value.llm_api_base),
-    llmApiKey: normalizeText(value.llmApiKey || value.llm_api_key),
+    apiBase: normalizeText(value.apiBase ?? value.api_base) ?? DEFAULT_SETTINGS.apiBase,
+    llmModel: normalizeText(value.llmModel ?? value.llm_model) ?? DEFAULT_SETTINGS.llmModel,
+    llmApiBase: normalizeText(value.llmApiBase ?? value.llm_api_base),
+    llmApiKey: normalizeText(value.llmApiKey ?? value.llm_api_key),
     embeddingModel:
-      normalizeText(value.embeddingModel || value.embedding_model) || DEFAULT_SETTINGS.embeddingModel,
-    embeddingApiBase: normalizeText(value.embeddingApiBase || value.embedding_api_base),
-    embeddingApiKey: normalizeText(value.embeddingApiKey || value.embedding_api_key),
+      normalizeText(value.embeddingModel ?? value.embedding_model) ?? DEFAULT_SETTINGS.embeddingModel,
+    embeddingApiBase: normalizeText(value.embeddingApiBase ?? value.embedding_api_base),
+    embeddingApiKey: normalizeText(value.embeddingApiKey ?? value.embedding_api_key),
     rerankModel:
-      normalizeText(value.rerankModel || value.rerank_model) || DEFAULT_SETTINGS.rerankModel,
-    rerankApiBase: normalizeText(value.rerankApiBase || value.rerank_api_base),
-    rerankApiKey: normalizeText(value.rerankApiKey || value.rerank_api_key),
-    parser: normalizeText(value.parser) || DEFAULT_SETTINGS.parser,
+      normalizeText(value.rerankModel ?? value.rerank_model) ?? DEFAULT_SETTINGS.rerankModel,
+    rerankApiBase: normalizeText(value.rerankApiBase ?? value.rerank_api_base),
+    rerankApiKey: normalizeText(value.rerankApiKey ?? value.rerank_api_key),
+    parser: normalizeText(value.parser) ?? DEFAULT_SETTINGS.parser,
     retrievalDocumentCount: clampNumber(
       value.retrievalDocumentCount ?? value.retrieval_document_count,
       1,
@@ -220,10 +220,10 @@ export function normalizeSettings(value = {}) {
       DEFAULT_SETTINGS.includeSources
     ),
     retrievalMode:
-      normalizeText(value.retrievalMode || value.retrieval_mode).toLowerCase() ||
+      normalizeText(value.retrievalMode ?? value.retrieval_mode) ??
       DEFAULT_SETTINGS.retrievalMode,
     lightragQueryMode:
-      normalizeText(value.lightragQueryMode || value.lightrag_query_mode).toLowerCase() ||
+      normalizeText(value.lightragQueryMode ?? value.lightrag_query_mode) ??
       DEFAULT_SETTINGS.lightragQueryMode,
     chunkSize: clampNumber(value.chunkSize ?? value.chunk_size, 100, 4000, DEFAULT_SETTINGS.chunkSize),
     chunkOverlap: clampNumber(
@@ -233,9 +233,9 @@ export function normalizeSettings(value = {}) {
       DEFAULT_SETTINGS.chunkOverlap
     ),
     chunkUnit:
-      normalizeText(value.chunkUnit || value.chunk_unit).toLowerCase() || DEFAULT_SETTINGS.chunkUnit,
+      normalizeText(value.chunkUnit ?? value.chunk_unit) ?? DEFAULT_SETTINGS.chunkUnit,
     embeddingDimension:
-      normalizeText(value.embeddingDimension || value.embedding_dimension) ||
+      normalizeText(value.embeddingDimension ?? value.embedding_dimension) ??
       DEFAULT_SETTINGS.embeddingDimension,
     processingTimeoutSeconds: clampNumber(
       value.processingTimeoutSeconds ?? value.processing_timeout_seconds,
@@ -420,9 +420,13 @@ export function parseJsonResponse(response) {
 
 export function extractApiError(data, status) {
   if (typeof data === "string" && data.trim()) return data.trim();
+  const detail = data?.detail;
+  const detailMsg = detail && typeof detail === "object"
+    ? (normalizeText(detail.message) || normalizeText(detail.code))
+    : normalizeText(detail);
   const message =
     normalizeText(data?.message) ||
-    normalizeText(data?.detail) ||
+    detailMsg ||
     normalizeText(data?.error) ||
     normalizeText(data?.code);
   return message || `请求失败（${status}）`;
@@ -486,6 +490,14 @@ export function normalizeDocument(document) {
       document.current_indexing_type || document.currentIndexingType
     ),
     parser: normalizeText(document.parser) || DEFAULT_SETTINGS.parser,
+    document_type_id: normalizeText(document.document_type_id),
+    document_type: document.document_type && typeof document.document_type === "object"
+      ? {
+          id: normalizeText(document.document_type.id),
+          name: normalizeText(document.document_type.name),
+          description: normalizeText(document.document_type.description),
+        }
+      : null,
     created_at: normalizeText(document.created_at),
     updated_at: normalizeText(document.updated_at || document.created_at),
     progress_percent: clampNumber(
@@ -623,7 +635,8 @@ export function filterDocuments(documents, search, statusFilter = "all") {
       document.original_filename,
       document.file_type,
       document.current_indexing_type,
-      document.parser
+      document.parser,
+      document.document_type?.name,
     ]
       .join(" ")
       .toLowerCase();
@@ -700,7 +713,7 @@ export function downloadJson(filename, data) {
 }
 
 export function summarizeRole(auth) {
-  if (!isAuthenticated(auth)) return "Guest";
+  if (!isAuthenticated(auth))   return "访客";
   if (auth.user?.role === "admin") return ROLE_LABELS.admin;
   return ROLE_LABELS[auth.user?.role] || auth.user?.role || "Guest";
 }

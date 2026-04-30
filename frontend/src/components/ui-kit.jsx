@@ -52,7 +52,7 @@ export function FilePreviewList({ files = [], emptyText }) {
 }
 
 export function MessageCard({ message, onOpenSource }) {
-  const roleLabel = message.role === "user" ? "> USER" : "> SYSTEM";
+  const roleLabel = message.role === "user" ? "> 用户" : "> 系统";
   const isUser = message.role === "user";
 
   return (
@@ -65,17 +65,17 @@ export function MessageCard({ message, onOpenSource }) {
         <div className={styles.messageRole}>
           <div className={styles.roleIndicator}></div>
           <strong>{roleLabel}</strong>
-          {message.pending ? <StatusPill tone="info">THINKING</StatusPill> : null}
-          {message.error ? <StatusPill tone="error">ERROR</StatusPill> : null}
+          {message.pending ? <StatusPill tone="info">思考中</StatusPill> : null}
+          {message.error ? <StatusPill tone="error">错误</StatusPill> : null}
         </div>
         <span className={styles.messageTime}>{formatDateTime(message.createdAt)}</span>
       </div>
 
-      <div className={styles.messageBody}>{message.content || "-- EMPTY --"}</div>
+      <div className={styles.messageBody}>{message.content || "-- 空 --"}</div>
 
       {!!message.sources?.length && (
         <div className={styles.sourceList}>
-          <div className={styles.sourceLabel}>SOURCES_</div>
+          <div className={styles.sourceLabel}>来源_</div>
           <div className={styles.sourceItems}>
             {message.sources.map((source, index) => (
               <button
@@ -84,8 +84,8 @@ export function MessageCard({ message, onOpenSource }) {
                 className={styles.sourceChip}
                 onClick={() => onOpenSource?.(source)}
               >
-                <span className={styles.sourceName}>{source.document || "UNKNOWN"}</span>
-                <small className={styles.sourceScore}>SCORE: {Number(source.score || 0).toFixed(3)}</small>
+                <span className={styles.sourceName}>{source.document || "未知"}</span>
+                <small className={styles.sourceScore}>相关度: {Number(source.score || 0).toFixed(3)}</small>
               </button>
             ))}
           </div>
@@ -122,22 +122,23 @@ export function CheckBlock({ label, checked, onChange, hint = "", disabled = fal
   );
 }
 
-export function ModalShell({ open, title, onClose, children, wide = false }) {
+export function ModalShell({ open, title, onClose, children, wide = false, maxWidth = undefined }) {
   if (!open) return null;
 
   return (
     <div className={styles.modalShell} onClick={onClose}>
       <div
-        className={`${styles.modalCard} ${wide ? styles.isWide : ""}`}
+        className={`${styles.modalCard} ${wide ? styles.isWide : ""} ${maxWidth ? styles.hasMaxWidth : ""}`}
+        style={maxWidth ? { maxWidth } : undefined}
         onClick={(event) => event.stopPropagation()}
       >
         <div className={styles.modalHeader}>
           <div>
-            <p className={styles.eyebrow}>MODAL // OVERRIDE</p>
+            <p className={styles.eyebrow}>弹窗 // 覆盖层</p>
             <h3 className={styles.modalTitle}>{title}</h3>
           </div>
           <button className={styles.closeButton} type="button" onClick={onClose}>
-            [ CLOSE ]
+            [ 关闭 ]
           </button>
         </div>
         <div className={styles.modalBody}>
@@ -160,15 +161,15 @@ export function DrawerShell({
 
   return (
     <div className={styles.drawerShell}>
-      <button className={styles.drawerBackdrop} type="button" aria-label="Close" onClick={onClose} />
+      <button className={styles.drawerBackdrop} type="button" aria-label="关闭" onClick={onClose} />
       <aside className={`${styles.drawerPanel} ${styles[`side-${side}`]} ${styles[`width-${width}`]}`}>
         <div className={styles.drawerHeader}>
           <div>
-            <p className={styles.eyebrow}>DRAWER // OVERLAY</p>
+            <p className={styles.eyebrow}>抽屉 // 覆盖层</p>
             <h3 className={styles.drawerTitle}>{title}</h3>
           </div>
           <button className={styles.closeButton} type="button" onClick={onClose}>
-            [ CLOSE ]
+            [ 关闭 ]
           </button>
         </div>
         <div className={styles.drawerBody}>{children}</div>
@@ -176,5 +177,3 @@ export function DrawerShell({
     </div>
   );
 }
-
-

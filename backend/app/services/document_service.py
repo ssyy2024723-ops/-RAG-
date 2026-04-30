@@ -34,6 +34,7 @@ class DocumentService:
         self,
         files: list[UploadFile],
         parser: str | None = None,
+        document_type_id: str | None = None,
     ) -> list[DocumentResponse]:
         parser_name = parser or self.settings.default_parser
         target_collection = self.settings.default_collection
@@ -54,6 +55,7 @@ class DocumentService:
                 original_filename=filename,
                 file_type=suffix.lstrip(".") or "bin",
                 collection=target_collection,
+                document_type_id=document_type_id,
                 storage_path=str(storage_path),
                 status="uploaded",
                 parser=parser_name,
@@ -68,8 +70,9 @@ class DocumentService:
         *,
         status: str | None = None,
         name: str | None = None,
+        document_type_id: str | None = None,
     ) -> list[DocumentResponse]:
-        documents = self.repository.list_documents(status=status, name=name)
+        documents = self.repository.list_documents(status=status, name=name, document_type_id=document_type_id)
         latest_jobs = self.repository.list_latest_jobs([item.id for item in documents])
         visible_documents = [
             item
@@ -140,6 +143,10 @@ class DocumentService:
     def _serialize_document(self, document: Document, latest_job: ProcessingJob | None) -> DocumentResponse:
         progress_percent = self._job_progress_percent(latest_job) if latest_job else None
         progress_message = self._job_progress_message(latest_job) if latest_job else None
+        doc_type = None
+        if document.document_type and document.document_type.deleted_at is None:
+            from app.schemas.document import DocumentTypeSummary
+            doc_type = DocumentTypeSummary.model_validate(document.document_type, from_attributes=True)
         return DocumentResponse(
             id=document.id,
             name=document.name,
@@ -148,6 +155,8 @@ class DocumentService:
             status=document.status,
             current_indexing_type=document.current_indexing_type,
             parser=document.parser,
+            document_type_id=document.document_type_id,
+            document_type=doc_type,
             created_at=document.created_at,
             updated_at=document.updated_at,
             progress_percent=progress_percent,

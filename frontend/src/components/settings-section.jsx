@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   LIGHTRAG_QUERY_OPTIONS,
   PARSER_OPTIONS,
@@ -7,6 +8,144 @@ import {
   summarizeRole
 } from "../lib/dashboard";
 import { CheckBlock, FeedbackBanner, FieldBlock } from "./ui-kit";
+
+function maskKey(value) {
+  if (!value) return "未配置";
+  return value.slice(0, 6) + "..." + value.slice(-4);
+}
+
+function ModelRegion({ title, subtitle, settingsReadonly, fields, onUpdate }) {
+  const [editing, setEditing] = useState(false);
+  const [local, setLocal] = useState(() => {
+    const m = {};
+    fields.forEach((f) => { m[f.key] = f.value; });
+    return m;
+  });
+
+  function openEdit() {
+    const m = {};
+    fields.forEach((f) => { m[f.key] = f.value; });
+    setLocal(m);
+    setEditing(true);
+  }
+
+  function handleSave() {
+    Object.entries(local).forEach(([k, v]) => onUpdate(k, v));
+    setEditing(false);
+  }
+
+  return (
+    <>
+      <div style={{
+        border: "1px solid var(--border-base)",
+        background: "var(--bg-surface)",
+        padding: "16px",
+        display: "grid",
+        gap: "8px",
+      }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div>
+            <strong style={{ fontFamily: "var(--font-mono)", fontSize: "0.85rem", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+              {title}
+            </strong>
+            <p style={{ margin: "2px 0 0", fontSize: "0.72rem", color: "var(--text-muted)" }}>{subtitle}</p>
+          </div>
+          <button
+            className="chip-button"
+            type="button"
+            onClick={openEdit}
+            disabled={settingsReadonly}
+          >
+            编辑
+          </button>
+        </div>
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 20px", fontSize: "0.76rem", color: "var(--text-secondary)" }}>
+          {fields.map((f) => (
+            <span key={f.key} style={{ fontFamily: "var(--font-mono)" }}>
+              <span style={{ color: "var(--text-muted)" }}>{f.label}: </span>
+              {f.type === "password"
+                ? maskKey(f.value)
+                : (f.value || "—")}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {editing ? (
+        <div
+          style={{
+            position: "fixed", inset: 0, zIndex: 50,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            background: "rgba(0,0,0,0.7)",
+          }}
+          onClick={() => setEditing(false)}
+        >
+          <form
+            style={{
+              background: "var(--bg-panel)",
+              border: "1px solid var(--border-base)",
+              padding: "24px",
+              width: "min(480px, calc(100vw - 40px))",
+              display: "grid",
+              gap: "14px",
+            }}
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => { e.preventDefault(); handleSave(); }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <p className="eyebrow">配置 // {title}</p>
+                <h3 style={{ fontSize: "1rem", margin: 0 }}>{subtitle}</h3>
+              </div>
+              <button className="chip-button" type="button" onClick={() => setEditing(false)}>
+                关闭
+              </button>
+            </div>
+
+            {fields.map((f) => (
+              <label key={f.key} style={{ display: "grid", gap: "4px" }}>
+                <span style={{ fontSize: "0.78rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                  {f.label}
+                </span>
+                {f.type === "select" ? (
+                  <select
+                    className="compact-select"
+                    style={{ width: "100%" }}
+                    value={local[f.key] ?? ""}
+                    onChange={(e) => setLocal((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                  >
+                    {f.options.map((o) => (
+                      <option key={o.value} value={o.value}>{o.label}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    className="compact-input"
+                    style={{ width: "100%" }}
+                    type={f.type}
+                    value={local[f.key] ?? ""}
+                    placeholder={f.placeholder}
+                    onChange={(e) => setLocal((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                  />
+                )}
+              </label>
+            ))}
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", paddingTop: "4px" }}>
+              <button className="button button-secondary" type="button" onClick={() => setEditing(false)}>
+                取消
+              </button>
+              <button className="button button-primary" type="submit">
+                保存
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+    </>
+  );
+}
 
 export default function SettingsSection({
   adminEnabled,
@@ -22,14 +161,31 @@ export default function SettingsSection({
   remoteSettingsPreview
 }) {
   const settingsReadonly = !adminEnabled;
+  const [activeTab, setActiveTab] = useState("sync");
 
   return (
     <section className="page-stack">
+      <div className="modal-tabs">
+        {["sync", "model", "retrieval"].map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            className={`modal-tab ${activeTab === tab ? "is-active" : ""}`}
+            onClick={() => setActiveTab(tab)}
+          >
+            {tab === "sync" ? "同步管理" : tab === "model" ? "模型配置" : "检索配置"}
+          </button>
+        ))}
+      </div>
+
+      <div className="modal-tab-body">
+
+      {activeTab === "sync" ? (<>
       <article className="settings-sync-block">
         <header className="sync-header">
           <div>
-            <p className="eyebrow">SYS // STATUS</p>
-            <h3>ADMIN SYNC PANEL</h3>
+            <p className="eyebrow">系统 // 状态</p>
+            <h3>管理同步面板</h3>
           </div>
           <div className="sync-actions">
             <button className="button button-secondary" type="button" onClick={onPingApi}>
@@ -78,7 +234,7 @@ export default function SettingsSection({
 
         {settingsReadonly ? (
           <p className="sync-readonly-banner">
-            ANONYMOUS — READ-ONLY. ADMIN LOGIN REQUIRED TO EDIT OR SYNC.
+            匿名 — 只读。需要管理员登录才能编辑或同步。
           </p>
         ) : null}
       </article>
@@ -86,124 +242,88 @@ export default function SettingsSection({
       <div className="split-grid">
         <article className="settings-config-block">
           <header className="settings-block-header">
-            <p className="eyebrow">CFG // MODEL</p>
-            <h3>MODEL CONFIGURATION</h3>
+            <p className="eyebrow">策略 // 客户端</p>
+            <h3>客户端策略</h3>
           </header>
-
-          <div className="settings-field-grid">
-            <FieldBlock label="后端 API">
-              <input
-                type="url"
-                value={settings.apiBase}
-                onChange={(event) => updateSetting("apiBase", event.target.value)}
-                disabled={settingsReadonly}
-              />
-            </FieldBlock>
-
-            <FieldBlock label="解析器">
-              <select
-                value={settings.parser}
-                onChange={(event) => updateSetting("parser", event.target.value)}
-                disabled={settingsReadonly}
-              >
-                {PARSER_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </FieldBlock>
-
-            <FieldBlock label="LLM 模型">
-              <input
-                type="text"
-                value={settings.llmModel}
-                onChange={(event) => updateSetting("llmModel", event.target.value)}
-                disabled={settingsReadonly}
-              />
-            </FieldBlock>
-
-            <FieldBlock label="LLM API Base">
-              <input
-                type="url"
-                value={settings.llmApiBase}
-                onChange={(event) => updateSetting("llmApiBase", event.target.value)}
-                disabled={settingsReadonly}
-              />
-            </FieldBlock>
-
-            <FieldBlock label="LLM API Key" hint={settingsReadonly ? "匿名状态下只读且不展示密钥内容。" : ""}>
-              <input
-                type="password"
-                value={settings.llmApiKey}
-                onChange={(event) => updateSetting("llmApiKey", event.target.value)}
-                disabled={settingsReadonly}
-              />
-            </FieldBlock>
-
-            <FieldBlock label="Embedding 模型">
-              <input
-                type="text"
-                value={settings.embeddingModel}
-                onChange={(event) => updateSetting("embeddingModel", event.target.value)}
-                disabled={settingsReadonly}
-              />
-            </FieldBlock>
-
-            <FieldBlock label="Embedding API Base">
-              <input
-                type="url"
-                value={settings.embeddingApiBase}
-                onChange={(event) => updateSetting("embeddingApiBase", event.target.value)}
-                disabled={settingsReadonly}
-              />
-            </FieldBlock>
-
-            <FieldBlock
-              label="Embedding API Key"
-              hint={settingsReadonly ? "匿名状态下只读且不展示密钥内容。" : ""}
-            >
-              <input
-                type="password"
-                value={settings.embeddingApiKey}
-                onChange={(event) => updateSetting("embeddingApiKey", event.target.value)}
-                disabled={settingsReadonly}
-              />
-            </FieldBlock>
-
-            <FieldBlock label="Rerank 模型">
-              <input
-                type="text"
-                value={settings.rerankModel}
-                onChange={(event) => updateSetting("rerankModel", event.target.value)}
-                disabled={settingsReadonly}
-              />
-            </FieldBlock>
-
-            <FieldBlock label="Rerank API Base">
-              <input
-                type="url"
-                value={settings.rerankApiBase}
-                onChange={(event) => updateSetting("rerankApiBase", event.target.value)}
-                disabled={settingsReadonly}
-              />
-            </FieldBlock>
-
-            <FieldBlock label="Rerank API Key" hint={settingsReadonly ? "匿名状态下只读且不展示密钥内容。" : ""}>
-              <input
-                type="password"
-                value={settings.rerankApiKey}
-                onChange={(event) => updateSetting("rerankApiKey", event.target.value)}
-                disabled={settingsReadonly}
-              />
-            </FieldBlock>
+          <div className="settings-block-body">
+            <p className="eyebrow">客户端调试覆盖已移除，请使用服务端设置。</p>
           </div>
         </article>
 
         <article className="settings-config-block">
           <header className="settings-block-header">
-            <p className="eyebrow">CFG // RETRIEVAL</p>
-            <h3>RETRIEVAL CONFIGURATION</h3>
+            <p className="eyebrow">快照 // 服务端</p>
+            <h3>服务端快照</h3>
+          </header>
+          <pre className="code-preview">{remoteSettingsPreview}</pre>
+        </article>
+      </div>
+      </>
+      ) : null}
+
+      {activeTab === "model" ? (
+        <article className="settings-config-block">
+          <header className="settings-block-header">
+            <p className="eyebrow">配置 // 模型</p>
+            <h3>模型配置</h3>
+          </header>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: "12px", padding: "0 20px 20px" }}>
+            <ModelRegion
+              title="聊天 Agent"
+              subtitle="LLM 对话模型"
+              settingsReadonly={settingsReadonly}
+              fields={[
+                { key: "llmModel", label: "模型名称", value: settings.llmModel, type: "text", placeholder: "deepseek-v4-pro" },
+                { key: "llmApiBase", label: "API Base", value: settings.llmApiBase, type: "url", placeholder: "https://api.deepseek.com/v1" },
+                { key: "llmApiKey", label: "API Key", value: settings.llmApiKey, type: "password", placeholder: "sk-..." },
+              ]}
+              onUpdate={updateSetting}
+            />
+
+            <ModelRegion
+              title="向量模型"
+              subtitle="Embedding 嵌入模型"
+              settingsReadonly={settingsReadonly}
+              fields={[
+                { key: "embeddingModel", label: "模型名称", value: settings.embeddingModel, type: "text", placeholder: "BAAI/bge-m3" },
+                { key: "embeddingApiBase", label: "API Base", value: settings.embeddingApiBase, type: "url", placeholder: "https://api.siliconflow.cn/v1" },
+                { key: "embeddingApiKey", label: "API Key", value: settings.embeddingApiKey, type: "password", placeholder: "sk-..." },
+              ]}
+              onUpdate={updateSetting}
+            />
+
+            <ModelRegion
+              title="重排序模型"
+              subtitle="Rerank 重排序模型"
+              settingsReadonly={settingsReadonly}
+              fields={[
+                { key: "rerankModel", label: "模型名称", value: settings.rerankModel, type: "text", placeholder: "Qwen/Qwen3-Reranker-8B" },
+                { key: "rerankApiBase", label: "API Base", value: settings.rerankApiBase, type: "url", placeholder: "" },
+                { key: "rerankApiKey", label: "API Key", value: settings.rerankApiKey, type: "password", placeholder: "sk-..." },
+              ]}
+              onUpdate={updateSetting}
+            />
+
+            <ModelRegion
+              title="系统"
+              subtitle="后端 API 与解析器"
+              settingsReadonly={settingsReadonly}
+              fields={[
+                { key: "apiBase", label: "后端 API", value: settings.apiBase, type: "url", placeholder: "http://localhost:8000/api/v1" },
+                { key: "parser", label: "解析器", value: settings.parser, type: "select", options: PARSER_OPTIONS },
+              ]}
+              onUpdate={updateSetting}
+            />
+          </div>
+        </article>
+      ) : null}
+
+      {activeTab === "retrieval" ? (
+        <article className="settings-config-block">
+          <header className="settings-block-header">
+            <p className="eyebrow">配置 // 检索</p>
+            <h3>检索配置</h3>
           </header>
 
           <div className="settings-field-grid">
@@ -380,26 +500,7 @@ export default function SettingsSection({
             </FieldBlock>
           </div>
         </article>
-      </div>
-
-      <div className="split-grid">
-        <article className="settings-config-block">
-          <header className="settings-block-header">
-            <p className="eyebrow">POL // CLIENT</p>
-            <h3>CLIENT POLICY</h3>
-          </header>
-          <div className="settings-block-body">
-            <p className="eyebrow">Client-side debug overrides were removed. Use server-side settings instead.</p>
-          </div>
-        </article>
-
-        <article className="settings-config-block">
-          <header className="settings-block-header">
-            <p className="eyebrow">SNAP // SERVER</p>
-            <h3>SERVER SNAPSHOT</h3>
-          </header>
-          <pre className="code-preview">{remoteSettingsPreview}</pre>
-        </article>
+      ) : null}
       </div>
     </section>
   );

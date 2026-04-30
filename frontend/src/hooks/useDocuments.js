@@ -82,7 +82,7 @@ export default function useDocuments(auth, apiBase) {
     return failures;
   }
 
-  async function handleUpload(mode, parser = "docling") {
+  async function handleUpload(mode, parser = "docling", documentTypeId = "") {
     const modeLabel = formatIndexingMode(mode);
 
     const files = mode === "rag" ? ragFiles : lightragFiles;
@@ -95,6 +95,9 @@ export default function useDocuments(auth, apiBase) {
     files.forEach((file) => formData.append("files", file));
     formData.append("indexing_type", mode);
     formData.append("parser", parser);
+    if (documentTypeId) {
+      formData.append("document_type_id", documentTypeId);
+    }
 
     setDocumentNotice(createNotice(`正在上传 ${files.length} 个文件到 ${modeLabel}...`));
 

@@ -15,7 +15,7 @@ from app.core.logging import logger
 from app.models.auth import User
 from app.models.chat import ChatMessage, ChatSession
 from app.schemas.chat import ChatRequest, ChatResponse
-from app.services.chat_service import ChatService
+from app.services.agent_service import AgentService
 
 
 router = APIRouter(tags=["chat"])
@@ -32,7 +32,7 @@ def chat(
     user: User | None = Depends(get_optional_current_user),
 ) -> ChatResponse:
     try:
-        response = ChatService(db).ask(payload, user=user)
+        response = AgentService(db).ask(payload, user=user)
         
         if payload.session_id:
             session = db.execute(select(ChatSession).where(ChatSession.id == payload.session_id)).scalar_one_or_none()

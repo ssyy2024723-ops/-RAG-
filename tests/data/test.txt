@@ -1,0 +1,6 @@
+Alice is the CEO of TechCorp. She founded the company in 2020.
+Bob is the CTO and has been working with Alice since 2021.
+Alice and Bob are close friends and often collaborate on projects.
+TechCorp specializes in AI-powered knowledge management solutions.
+The company is based in San Francisco, California.
+In 2023, TechCorp launched its flagship product "KnowBot" which helps enterprises manage their knowledge bases.

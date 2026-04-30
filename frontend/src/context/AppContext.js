@@ -1,8 +1,9 @@
 "use client";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useState } from "react";
 import useAuth from "../hooks/useAuth";
 import useSettings from "../hooks/useSettings";
 import useDocuments from "../hooks/useDocuments";
+import useDocumentTypes from "../hooks/useDocumentTypes";
 import useSessions from "../hooks/useSessions";
 import useChat from "../hooks/useChat";
 import useGraph from "../hooks/useGraph";
@@ -13,7 +14,7 @@ const AppContext = createContext(null);
 export function AppProvider({ children }) {
   const apiBase = normalizeText(DEFAULT_SETTINGS.apiBase).replace(/\/+$/, "");
 
-  let settingsData, documentsData;
+  let settingsData, documentsData, documentTypesData;
 
   const authData = useAuth(
     apiBase,
@@ -24,6 +25,7 @@ export function AppProvider({ children }) {
 
   settingsData = useSettings(auth);
   documentsData = useDocuments(auth, apiBase);
+  documentTypesData = useDocumentTypes(auth, apiBase);
   const { readyDocuments, documents, processingSignature } = documentsData;
 
   const sessionsData = useSessions(readyDocuments, documents.length, processingSignature);
@@ -48,13 +50,21 @@ export function AppProvider({ children }) {
     undefined
   );
 
+  const [selectedDocType, setSelectedDocType] = useState("");
+  const [libraryTypeFilter, setLibraryTypeFilter] = useState("");
+
   const value = {
     ...settingsData,
     ...documentsData,
+    ...documentTypesData,
     ...authData,
     ...sessionsData,
     ...chatData,
     ...graphData,
+    selectedDocType,
+    setSelectedDocType,
+    libraryTypeFilter,
+    setLibraryTypeFilter,
   };
 
   return (

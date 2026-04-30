@@ -1,15 +1,14 @@
 "use client";
 
-import { useDeferredValue, useState } from "react";
+import { useState } from "react";
 import DocumentsSection from "./documents-section";
 import SettingsSection from "./settings-section";
 import WorkspaceSection from "./workspace-section";
-import { DrawerShell, FeedbackBanner, ModalShell, StatusPill } from "./ui-kit";
+import { FeedbackBanner, ModalShell, StatusPill } from "./ui-kit";
 import { useAppContext } from "../context/AppContext";
 import {
   createNotice,
   downloadJson,
-  filterDocuments,
   getDocumentStatus,
   summarizeRole,
 } from "../lib/dashboard";
@@ -19,6 +18,12 @@ interface AppShellProps {
   initialDrawer?: string;
   startGraphOpen?: boolean;
 }
+
+const NAV_ITEMS = [
+  { id: "workspace", label: "工作台", desc: "会话与问答" },
+  { id: "documents", label: "文档管理", desc: "上传与管理文档" },
+  { id: "settings", label: "系统设置", desc: "模型与检索配置" },
+];
 
 export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProps = {}) {
   const {
@@ -49,34 +54,22 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
     loadGraph, handleSearchGraph: searchGraph,
     selectedGraphNode, selectedGraphEdges, graphSearchResults,
     setGraphNotice,
+    documentTypes, documentTypesLoaded, documentTypesBusy,
+    documentTypesNotice, loadDocumentTypes,
+    createDocumentType, updateDocumentType, deleteDocumentType,
+    selectedDocType, setSelectedDocType,
+    libraryTypeFilter, setLibraryTypeFilter,
   } = useAppContext();
 
   const [activeDrawer, setActiveDrawer] = useState(initialDrawer || "");
   const [mobilePanel, setMobilePanel] = useState("");
-  const [workspaceDocSearch, setWorkspaceDocSearch] = useState("");
-  const [workspaceDocStatusFilter, setWorkspaceDocStatusFilter] = useState("all");
 
-  const deferredWorkspaceDocSearch = useDeferredValue(workspaceDocSearch);
   const selectedDocuments = readyDocuments.filter((d) =>
     selectedDocumentIds.includes(d.id)
   );
 
-  const workspaceQuickDocuments = filterDocuments(
-    documents,
-    deferredWorkspaceDocSearch,
-    workspaceDocStatusFilter
-  ).slice(0, 8);
-
-  const currentModuleLabel =
-    activeDrawer === "documents"
-      ? "DOCUMENTS"
-      : activeDrawer === "settings"
-      ? "SETTINGS"
-      : "WORKSPACE";
-
   function openDrawer(drawer) {
     setAccountPopoverOpen(false);
-    setMobilePanel("");
     setActiveDrawer((current) => (current === drawer ? "" : drawer));
   }
 
@@ -103,42 +96,43 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
   return (
     <div className="dashboard-app">
       <div className="dashboard-shell">
-        <header className="dashboard-topbar">
-          <div className={styles.toolbarBrand}>
-            <div className={styles.brandMark}>EKG</div>
+        <nav className="sidebar-nav">
+          <div className="sidebar-brand">
+            <div className="sidebar-logo">EKG</div>
             <div>
-              <p className={styles.eyebrow}>ENTERPRISE KNOWLEDGE GRAPH</p>
-              <h1 className={styles.toolbarTitle}>WORKSTATION</h1>
-              <p className={styles.toolbarSubtitle}>SYS_MODE: {currentModuleLabel}</p>
+              <p className="sidebar-title">企业知识图谱</p>
+              <p className="sidebar-subtitle">认知工作站</p>
             </div>
           </div>
 
-          <div className={styles.toolbarActions}>
-            {adminEnabled ? (
-              <>
-                <button
-                  className={`${styles.toolbarButton} ${activeDrawer === "documents" ? styles.isActive : ""}`}
-                  type="button"
-                  onClick={() => openDrawer("documents")}
-                >
-                  <span className={styles.btnDeco}>[</span> DOCUMENTS <span className={styles.btnDeco}>]</span>
-                </button>
-                <button
-                  className={`${styles.toolbarButton} ${activeDrawer === "settings" ? styles.isActive : ""}`}
-                  type="button"
-                  onClick={() => openDrawer("settings")}
-                >
-                  <span className={styles.btnDeco}>[</span> SETTINGS <span className={styles.btnDeco}>]</span>
-                </button>
-              </>
-            ) : null}
+          <div className="sidebar-nav-items">
+            {NAV_ITEMS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`sidebar-nav-link ${activeDrawer === item.id ? "is-active" : ""}`}
+                onClick={() => openDrawer(item.id)}
+                title={item.desc}
+              >
+                <span className="sidebar-nav-icon">
+                  {item.id === "workspace" ? "◈" : item.id === "documents" ? "◫" : "⚙"}
+                </span>
+                <div className="sidebar-nav-text">
+                  <strong>{item.label}</strong>
+                  <small>{item.desc}</small>
+                </div>
+                <span className="sidebar-nav-hint">{activeDrawer === item.id ? "←" : ""}</span>
+              </button>
+            ))}
+          </div>
 
+          <div className="sidebar-footer">
             <div className={styles.accountMenu}>
               {accountPopoverOpen ? (
                 <button
                   className={styles.accountBackdrop}
                   type="button"
-                  aria-label="Close Account Menu"
+                  aria-label="关闭账户菜单"
                   onClick={() => setAccountPopoverOpen(false)}
                 />
               ) : null}
@@ -147,7 +141,7 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
                 className={styles.accountTrigger}
                 type="button"
                 data-testid="account-trigger"
-                aria-label={accountPopoverOpen ? "Close Account Menu" : "Open Account Menu"}
+                aria-label={accountPopoverOpen ? "关闭账户菜单" : "打开账户菜单"}
                 onClick={() => setAccountPopoverOpen((current) => !current)}
               >
                 <span className={styles.accountTriggerAvatar}>{accountInitial}</span>
@@ -161,8 +155,8 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
                 <section className={styles.accountPopover}>
                   <div className={styles.panelRow}>
                     <div>
-                      <p className={styles.eyebrow}>SYS_AUTH</p>
-                      <h3 className={styles.popoverTitle}>ACCOUNT INFO</h3>
+                      <p className={styles.eyebrow}>系统认证</p>
+                      <h3 className={styles.popoverTitle}>账户信息</h3>
                     </div>
                     <StatusPill tone={auth.accessToken ? "success" : "neutral"}>
                       {summarizeRole(auth)}
@@ -187,7 +181,7 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
                         setAuthModalOpen(true);
                       }}
                     >
-                      {auth.accessToken ? "SWITCH USER" : "LOGIN"}
+                      {auth.accessToken ? "切换账户" : "登录"}
                     </button>
                     <button
                       className={styles.buttonSecondary}
@@ -200,14 +194,14 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
                       }
                       disabled={!auth.accessToken}
                     >
-                      LOGOUT
+                      退出登录
                     </button>
                   </div>
                 </section>
               ) : null}
             </div>
           </div>
-        </header>
+        </nav>
 
         <main className="dashboard-main">
           <WorkspaceSection
@@ -220,26 +214,8 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
             }}
             onDeleteSession={handleDeleteSession}
             activeSession={activeSession}
-            selectedDocuments={selectedDocuments}
             workspaceNotice={workspaceNotice}
             onClearSession={handleClearSession}
-            quickDocuments={workspaceQuickDocuments}
-            quickDocumentSearch={workspaceDocSearch}
-            setQuickDocumentSearch={setWorkspaceDocSearch}
-            quickDocumentStatusFilter={workspaceDocStatusFilter}
-            setQuickDocumentStatusFilter={setWorkspaceDocStatusFilter}
-            onToggleSessionDocument={(docId) => {
-              const doc = documents.find((d) => d.id === docId);
-              if (!doc) return;
-              if (getDocumentStatus(doc) !== "ready") {
-                setWorkspaceNotice(createNotice("只有已就绪文档才能加入当前会话。", "warning"));
-                return;
-              }
-              handleToggleSessionDocument(docId);
-            }}
-            onOpenDocumentsDrawer={() => openDrawer("documents")}
-            onRefreshDocuments={() => loadDocuments(false)}
-            documentsBusy={documentsBusy}
             question={question}
             setQuestion={setQuestion}
             chatBusy={chatBusy}
@@ -272,13 +248,7 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
         </main>
       </div>
 
-      <DrawerShell
-        open={activeDrawer === "documents"}
-        title="文档库"
-        side="left"
-        width="wide"
-        onClose={closeDrawer}
-      >
+      <ModalShell open={activeDrawer === "documents"} title="文档管理" onClose={closeDrawer} maxWidth="1400px">
         <DocumentsSection
           adminEnabled={adminEnabled}
           ragFiles={ragFiles}
@@ -317,16 +287,22 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
             handleSelectVisibleReadyDocuments(readyIds);
           }}
           onClearSelectedDocuments={handleClearSelectedDocuments}
+          documentTypes={documentTypes}
+          documentTypesLoaded={documentTypesLoaded}
+          documentTypesBusy={documentTypesBusy}
+          documentTypesNotice={documentTypesNotice}
+          loadDocumentTypes={loadDocumentTypes}
+          createDocumentType={createDocumentType}
+          updateDocumentType={updateDocumentType}
+          deleteDocumentType={deleteDocumentType}
+          selectedDocType={selectedDocType}
+          setSelectedDocType={setSelectedDocType}
+          libraryTypeFilter={libraryTypeFilter}
+          setLibraryTypeFilter={setLibraryTypeFilter}
         />
-      </DrawerShell>
+      </ModalShell>
 
-      <DrawerShell
-        open={activeDrawer === "settings"}
-        title="运行设置"
-        side="right"
-        width="medium"
-        onClose={closeDrawer}
-      >
+      <ModalShell open={activeDrawer === "settings"} title="系统设置" onClose={closeDrawer} maxWidth="1200px">
         <SettingsSection
           adminEnabled={adminEnabled}
           settings={settings}
@@ -340,7 +316,7 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
           onSyncRemoteSettings={handleSyncRemoteSettings}
           remoteSettingsPreview={remoteSettingsPreview}
         />
-      </DrawerShell>
+      </ModalShell>
 
       <ModalShell open={authModalOpen} title="账户登录" onClose={() => setAuthModalOpen(false)}>
         <form
@@ -388,9 +364,9 @@ export default function AppShell({ initialDrawer, startGraphOpen }: AppShellProp
             >
               关闭
             </button>
-            <button 
-              className="button button-primary" 
-              type="submit" 
+            <button
+              className="button button-primary"
+              type="submit"
               data-testid="login-submit"
               disabled={authBusy}
             >

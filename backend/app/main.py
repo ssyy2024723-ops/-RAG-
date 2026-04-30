@@ -35,6 +35,11 @@ def create_app() -> FastAPI:
         worker.resume_pending_jobs()
         yield
         worker.stop()
+        try:
+            from app.services.lightrag_service import _LIGHTRAG_ASYNC_LOOP_RUNNER
+            _LIGHTRAG_ASYNC_LOOP_RUNNER.stop()
+        except Exception:
+            pass
 
     app = FastAPI(title=settings.app_name, lifespan=lifespan)
 

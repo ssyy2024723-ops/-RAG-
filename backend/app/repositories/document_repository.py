@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.document import Document, DocumentChunk
 from app.models.job import ProcessingJob
@@ -27,6 +27,7 @@ class DocumentRepository:
         collection: str | None = None,
         status: str | None = None,
         name: str | None = None,
+        document_type_id: str | None = None,
     ) -> list[Document]:
         statement = select(Document).where(Document.deleted_at.is_(None))
         if collection:
@@ -35,11 +36,14 @@ class DocumentRepository:
             statement = statement.where(Document.status == status)
         if name:
             statement = statement.where(Document.name.ilike(f"%{name.strip()}%"))
+        if document_type_id:
+            statement = statement.where(Document.document_type_id == document_type_id)
+        statement = statement.options(joinedload(Document.document_type))
         statement = statement.order_by(Document.updated_at.desc(), Document.created_at.desc(), Document.name.asc())
-        return list(self.db.scalars(statement))
+        return list(self.db.scalars(statement).unique())
 
     def get_document(self, document_id: str) -> Document | None:
-        statement = select(Document).where(Document.id == document_id, Document.deleted_at.is_(None))
+        statement = select(Document).options(joinedload(Document.document_type)).where(Document.id == document_id, Document.deleted_at.is_(None))
         return self.db.scalar(statement)
 
     def get_document_or_raise(self, document_id: str) -> Document:
